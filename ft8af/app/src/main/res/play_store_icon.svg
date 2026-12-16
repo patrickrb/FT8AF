@@ -24,7 +24,7 @@
     </clipPath>
   </defs>
 
-  <g clip-path="url(#circle-mask)">
+  <g>
     <!-- ===== BACKGROUND LAYER ===== -->
     <rect x="0" y="0" width="108" height="108" fill="url(#bg-grad)"/>
     <circle cx="54" cy="57" r="38" fill="url(#halo-grad)"/>
