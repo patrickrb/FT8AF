@@ -95,17 +95,22 @@ gh run watch <run id> --exit-status
 gh release view android-dev.<run#> --json name,isPrerelease,body --jq '.name, .isPrerelease'
 ```
 
-- The build job's "Publish to Google Play" step must succeed. If its edit
-  commit was refused it retries with the opposite `changesNotSentForReview`
-  value and warns when the build landed un-sent-for-review; read the warning,
-  don't assume.
+- The build job's Play upload must succeed, and a green run doesn't show
+  that: the publish steps read as passed even when the upload failed
+  (`continue-on-error`). Read the run summary's `Play track: … (publish: …)`
+  line (`gh run view <run id>` lists a `Play publish … failed on every
+  attempt` warning under ANNOTATIONS when it did not land). The job makes up
+  to four attempts, alternating `changesNotSentForReview`, and warns when the
+  build landed un-sent-for-review; read the warning, don't assume.
 - Confirm on Play: within ~10 minutes `state/play-tracks` shows the new
   internal release:
   ```bash
   gh api "repos/patrickrb/FT8AF/contents/tracks.json?ref=state/play-tracks" --jq .content | base64 -d
   ```
 - A failure here stops the line: open an issue labelled `priority:high` with
-  the failing step and fix it before any new spec.
+  the failing step and fix it before any new spec. Don't re-run the release
+  run yourself (`scripts/factory/rerun.sh` refuses main pushes): give Patrick
+  the job to re-run in the issue.
 
 ## 4. Tell Patrick
 
