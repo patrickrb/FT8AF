@@ -1038,7 +1038,7 @@
     <string name="settings_choose_from_server">Choose from server</string>
     <string name="settings_station_profile">Station Location</string>
     <string name="settings_qrz_creds_desc">Used to fetch profile photos for decoded callsigns via the QRZ XML API. Requires a QRZ XML subscription.</string>
-    <string name="settings_qrz_page_blocked">QRZ.com is turning apps away from its public profile pages right now (a bot check), so photos only load with this login. Without it, callsigns show their initials.</string>
+    <string name="settings_qrz_page_blocked">QRZ.com is turning apps away from its public profile pages right now, so photos only load with this login. Without it, callsigns show their initials.</string>
     <string name="settings_username">Username</string>
     <string name="settings_username_hint">Your QRZ.com username</string>
     <string name="settings_password">Password</string>

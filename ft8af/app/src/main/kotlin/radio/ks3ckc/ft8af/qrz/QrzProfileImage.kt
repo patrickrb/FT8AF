@@ -5,9 +5,10 @@ import com.k1af.ft8af.GeneralVariables
 /**
  * Where a callsign's profile photo comes from.
  *
- * 1. The QRZ XML API, when the operator has entered a QRZ login. It is the
+ * 1. A photo already found on the profile page this run: no request at all.
+ * 2. The QRZ XML API, when the operator has entered a QRZ login. It is the
  *    interface QRZ offers to programs, and the only one still open to them.
- * 2. The public profile page, which needs no login. QRZ now answers it with a
+ * 3. The public profile page, which needs no login. QRZ now answers it with a
  *    bot check; [QrzWebClient] backs off when refused, so this costs nothing
  *    while that lasts and starts working again by itself if QRZ lifts it.
  *
@@ -30,13 +31,20 @@ internal fun qrzXmlConfigured(
  *                      can only fail
  * @param xmlLookup     photo URL from the QRZ XML API
  * @param webLookup     photo URL from the public profile page
+ * @param webCached     photo URL the profile page already gave, with no
+ *                      request. Checked first: the XML API caches no misses, so
+ *                      a login that cannot return photos (no XML subscription,
+ *                      a wrong password) would otherwise cost a request every
+ *                      time a known photo is shown again
  */
 internal suspend fun resolveQrzProfileImage(
     callsign: String,
     xmlConfigured: Boolean = qrzXmlConfigured(),
     xmlLookup: suspend (String) -> String? = { QrzXmlClient.lookup(it)?.imageUrl },
     webLookup: suspend (String) -> String? = { QrzWebClient.fetchProfileImage(it) },
+    webCached: (String) -> String? = { QrzWebClient.cachedProfileImage(it) },
 ): String? {
+    webCached(callsign)?.takeIf { it.isNotEmpty() }?.let { return it }
     if (xmlConfigured) {
         val fromXml = xmlLookup(callsign)
         if (!fromXml.isNullOrEmpty()) return fromXml

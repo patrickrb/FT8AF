@@ -33,11 +33,12 @@ import java.util.Locale
  * `403` with `cf-mitigated: challenge` and a "Just a moment..." page, whatever
  * the User-Agent. Only a browser that runs the challenge script gets through,
  * and this client does not try to: the check is QRZ saying apps are not
- * welcome on that page. Instead it notices the refusal ([qrzRefusalReason]) and
- * leaves the page alone for [BLOCK_BACKOFF_MS], so a list of avatars costs one
- * refused request, not one per row on every recomposition. While refused,
- * photos come only from the QRZ XML API ([QrzXmlClient], needs the operator's
- * QRZ login and an XML subscription); see [resolveQrzProfileImage].
+ * welcome on that page. Instead it notices the refusal ([qrzRefusal]) and
+ * leaves the page alone for a while ([QrzRefusal.backoffMs]), so a list of
+ * avatars costs one refused request, not one per row on every recomposition.
+ * While refused, photos come only from the QRZ XML API ([QrzXmlClient], needs
+ * the operator's QRZ login and an XML subscription); see
+ * [resolveQrzProfileImage].
  *
  * Results are cached in-memory (LRU, 200 entries). Failures (callsign
  * not found, no photo, network error) return null but aren't cached so
@@ -52,9 +53,6 @@ object QrzWebClient {
     /** Enough of an error page to recognise a bot check; the page itself is ~5 kB. */
     private const val ERROR_BODY_HEAD_CHARS = 8192
 
-    /** How long the profile page is left alone after QRZ turns the app away. */
-    internal const val BLOCK_BACKOFF_MS = 60 * 60 * 1000L
-
     @VisibleForTesting
     @JvmField
     internal var baseUrl: String = DEFAULT_BASE_URL
@@ -67,12 +65,17 @@ object QrzWebClient {
     private val cache = LruCache<String, String>(CACHE_MAX)
 
     // 0 = never refused. Compared against [clock], which only moves forward.
+    // Written only under this object's monitor (noteRefused).
     @Volatile private var blockedUntilMs = 0L
 
-    // Whether the page has answered normally since the last refusal. Until it
-    // has, requests go one at a time (see fetchProfileImage).
+    // Whether the page has answered (anything but a refusal) since the last
+    // refusal. Until it has, one request goes ahead and the rest wait for its
+    // verdict (see fetchGated). Written only under this object's monitor.
     @Volatile private var knownOpen = false
     private val probeMutex = Mutex()
+
+    // Probes that ended with no HTTP answer at all. Bumped under probeMutex.
+    @Volatile private var inconclusiveProbes = 0
 
     private val ogImageRegex = Regex(
         """<meta\s+property=["']og:image["']\s+content=["']([^"']+)["']""",
@@ -89,7 +92,12 @@ object QrzWebClient {
 
     private sealed class Fetched {
         class Page(val html: String) : Fetched()
-        class Refused(val reason: String) : Fetched()
+        class Refused(val refusal: QrzRefusal) : Fetched()
+
+        /** An HTTP answer that is neither the page nor a refusal (404, 5xx). */
+        object NoPage : Fetched()
+
+        /** No HTTP answer at all: no network, a timeout. */
         object Failed : Fetched()
     }
 
@@ -99,6 +107,12 @@ object QrzWebClient {
 
     /** Whether QRZ turned the app away recently and the page is being left alone. */
     fun isBlocked(): Boolean = clock() < blockedUntilMs
+
+    /** A photo URL already found for [callsign] on the profile page, without any request. */
+    fun cachedProfileImage(callsign: String): String? {
+        val key = callsign.trim().uppercase()
+        return if (key.isEmpty()) null else cache.get(key)
+    }
 
     /** Returns the profile image URL for [callsign], or null on any failure. */
     suspend fun fetchProfileImage(callsign: String): String? = withContext(Dispatchers.IO) {
@@ -112,22 +126,7 @@ object QrzWebClient {
         if (isBlocked()) return@withContext null
 
         val url = baseUrl + URLEncoder.encode(key, StandardCharsets.UTF_8.name())
-        // A screen full of avatars asks for them all at once. Until the page is
-        // known to answer, go one at a time: if the first is refused, the rest
-        // see the block and send nothing.
-        val fetched = if (knownOpen) {
-            fetch(url).also { if (it is Fetched.Refused) noteRefused(it.reason) }
-        } else {
-            probeMutex.withLock {
-                if (isBlocked()) return@withContext null
-                fetch(url).also {
-                    // Recorded before the lock is released, so the next in
-                    // line sees the block instead of sending its own request.
-                    if (it is Fetched.Refused) noteRefused(it.reason) else knownOpen = it is Fetched.Page
-                }
-            }
-        }
-        val html = (fetched as? Fetched.Page)?.html ?: return@withContext null
+        val html = (fetchGated(url) as? Fetched.Page)?.html ?: return@withContext null
 
         val image = ogImageRegex.find(html)?.groupValues?.getOrNull(1)
             ?: mypicRegex.find(html)?.groupValues?.getOrNull(1)
@@ -153,18 +152,62 @@ object QrzWebClient {
         image
     }
 
+    /**
+     * [fetch], with one request sent ahead of the rest while it is unknown
+     * whether QRZ answers. A screen full of avatars asks for them all at once:
+     * if QRZ is refusing, that must cost one refused request, not one per row.
+     *
+     * So until the page is known to answer, the first caller probes and the
+     * others wait for its verdict. Refused: they send nothing. Answered: they
+     * all go ahead together. No verdict (no network): they also go ahead
+     * together, since queuing a dozen timeouts one behind the other would be
+     * far slower than the failure it guards against.
+     */
+    private suspend fun fetchGated(url: String): Fetched {
+        if (knownOpen) return fetchAndNote(url)
+        val inconclusiveBefore = inconclusiveProbes
+        val probed = probeMutex.withLock {
+            when {
+                isBlocked() -> Fetched.Failed
+                knownOpen || inconclusiveProbes != inconclusiveBefore -> null
+                else -> fetchAndNote(url).also { if (it is Fetched.Failed) inconclusiveProbes++ }
+            }
+        }
+        return probed ?: fetchAndNote(url)
+    }
+
+    /** [fetch], recording what the answer says about whether QRZ is taking requests. */
+    private fun fetchAndNote(url: String): Fetched = fetch(url).also {
+        when (it) {
+            is Fetched.Refused -> noteRefused(it.refusal)
+            is Fetched.Page, Fetched.NoPage -> noteAnswered()
+            Fetched.Failed -> Unit
+        }
+    }
+
     /** Start (or extend) the back-off, and say so once per refusal rather than per callsign. */
     @Synchronized
-    private fun noteRefused(reason: String) {
+    private fun noteRefused(refusal: QrzRefusal) {
         val alreadyBlocked = isBlocked()
         knownOpen = false
-        blockedUntilMs = clock() + BLOCK_BACKOFF_MS
+        // Never shortened: a brief 429 must not cut a bot check's back-off.
+        blockedUntilMs = maxOf(blockedUntilMs, clock() + refusal.backoffMs)
         if (alreadyBlocked) return // a request that was already in flight; one line is enough
         log(
-            "QRZ profile page turned the app away: $reason. Not asking again for " +
-                "${BLOCK_BACKOFF_MS / 60_000} min; until then photos need the QRZ XML login " +
+            "QRZ profile page turned the app away: ${refusal.reason}. Not asking again for " +
+                "${refusal.backoffMs / 60_000} min; until then photos need the QRZ XML login " +
                 "(Settings > Logging & Awards > QRZ Profile Lookup)",
         )
+    }
+
+    /**
+     * QRZ answered a request. Under the same lock as [noteRefused], and never
+     * while blocked: an answer that was in flight when another request was
+     * refused must not reopen parallel requests for when the back-off ends.
+     */
+    @Synchronized
+    private fun noteAnswered() {
+        if (!isBlocked()) knownOpen = true
     }
 
     private fun fetch(url: String): Fetched {
@@ -186,12 +229,12 @@ object QrzWebClient {
                 )
             }
             val errorHead = if (code == HttpURLConnection.HTTP_OK) null else readHead(conn.errorStream)
-            val refusal = qrzRefusalReason(code, cfMitigated, errorHead)
+            val refusal = qrzRefusal(code, cfMitigated, errorHead, conn.getHeaderField("Retry-After"))
             if (refusal != null) {
                 Fetched.Refused(refusal)
             } else {
                 log("http $code from QRZ for $url")
-                Fetched.Failed
+                Fetched.NoPage
             }
         } catch (e: Exception) {
             log("transport error fetching $url: ${e.javaClass.simpleName}: ${e.message ?: "?"}")
@@ -221,10 +264,12 @@ object QrzWebClient {
     }
 
     @VisibleForTesting
+    @Synchronized
     internal fun resetForTests() {
         cache.clear()
         blockedUntilMs = 0L
         knownOpen = false
+        inconclusiveProbes = 0
         baseUrl = DEFAULT_BASE_URL
         clock = { SystemClock.elapsedRealtime() }
     }
@@ -243,7 +288,24 @@ object QrzWebClient {
     }
 }
 
-private val CHALLENGE_PAGE_MARKERS = listOf("challenge-platform", "Just a moment")
+/** Why QRZ turned a request away, and how long to leave the profile page alone for. */
+internal data class QrzRefusal(val reason: String, val backoffMs: Long)
+
+/** Back-off after a confirmed bot check: it is site-wide and does not clear in minutes. */
+internal const val QRZ_BOT_CHECK_BACKOFF_MS = 60 * 60 * 1000L
+
+/** Back-off after a bare 403, or a 429 that names no retry time: may well be brief. */
+internal const val QRZ_REFUSED_BACKOFF_MS = 5 * 60 * 1000L
+
+/** Bounds on a server-supplied `Retry-After`. */
+internal const val QRZ_MIN_BACKOFF_MS = 60 * 1000L
+internal const val QRZ_MAX_BACKOFF_MS = QRZ_BOT_CHECK_BACKOFF_MS
+
+// Only what a Cloudflare challenge page has and an ordinary page behind
+// Cloudflare does not. Not "/cdn-cgi/challenge-platform/": Cloudflare's
+// JavaScript detection injects a script from that path into normal HTML, error
+// pages included, so it would turn a plain 404 into an hour's block.
+private val CHALLENGE_PAGE_MARKERS = listOf("<title>Just a moment", "_cf_chl_opt", "chl_page")
 
 /**
  * Why an HTTP answer from the QRZ profile page means "automated clients are
@@ -254,12 +316,27 @@ private val CHALLENGE_PAGE_MARKERS = listOf("challenge-platform", "Just a moment
  * @param cfMitigated the `cf-mitigated` response header; Cloudflare sets it
  *                    (to `challenge`) on a response it replaced with a bot check
  * @param body        the start of the response body of a non-200 answer, if read
+ * @param retryAfter  the `Retry-After` response header, honoured for a 429
  */
-internal fun qrzRefusalReason(code: Int, cfMitigated: String?, body: String?): String? = when {
-    !cfMitigated.isNullOrBlank() -> "bot check (HTTP $code, cf-mitigated: ${cfMitigated.trim()})"
-    code != HttpURLConnection.HTTP_OK && body != null &&
-        CHALLENGE_PAGE_MARKERS.any { body.contains(it, ignoreCase = true) } -> "bot check page (HTTP $code)"
-    code == HttpURLConnection.HTTP_FORBIDDEN -> "HTTP 403 Forbidden"
-    code == 429 -> "HTTP 429 Too Many Requests"
-    else -> null
+internal fun qrzRefusal(code: Int, cfMitigated: String?, body: String?, retryAfter: String? = null): QrzRefusal? =
+    when {
+        !cfMitigated.isNullOrBlank() ->
+            QrzRefusal("bot check (HTTP $code, cf-mitigated: ${cfMitigated.trim()})", QRZ_BOT_CHECK_BACKOFF_MS)
+        code != HttpURLConnection.HTTP_OK && body != null &&
+            CHALLENGE_PAGE_MARKERS.any { body.contains(it, ignoreCase = true) } ->
+            QrzRefusal("bot check page (HTTP $code)", QRZ_BOT_CHECK_BACKOFF_MS)
+        code == HttpURLConnection.HTTP_FORBIDDEN -> QrzRefusal("HTTP 403 Forbidden", QRZ_REFUSED_BACKOFF_MS)
+        code == 429 ->
+            QrzRefusal("HTTP 429 Too Many Requests", retryAfterMs(retryAfter) ?: QRZ_REFUSED_BACKOFF_MS)
+        else -> null
+    }
+
+/**
+ * A `Retry-After` header given in seconds, as a back-off in ms within
+ * [QRZ_MIN_BACKOFF_MS]..[QRZ_MAX_BACKOFF_MS]. Null for a missing header or the
+ * HTTP-date form, which the caller answers with its default.
+ */
+internal fun retryAfterMs(header: String?): Long? {
+    val seconds = header?.trim()?.toLongOrNull()?.takeIf { it >= 0 } ?: return null
+    return (seconds.coerceAtMost(QRZ_MAX_BACKOFF_MS / 1000) * 1000).coerceAtLeast(QRZ_MIN_BACKOFF_MS)
 }
