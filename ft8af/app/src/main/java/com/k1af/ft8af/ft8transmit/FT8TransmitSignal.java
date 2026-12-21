@@ -3445,6 +3445,20 @@ public class FT8TransmitSignal {
     }
 
     /**
+     * The most frames the tune track can hold before a blocking write has to
+     * wait for the output, for {@link #tuneToneReachedOutput}. The larger of the
+     * two figures Android reports: the effective size can be set below the
+     * capacity, and counting a tone as on the air too early is the unsafe side.
+     *
+     * @param bufferSizeFrames     {@code AudioTrack.getBufferSizeInFrames()}
+     * @param bufferCapacityFrames {@code AudioTrack.getBufferCapacityInFrames()},
+     *                             or 0 where it doesn't exist (API 23)
+     */
+    static int tuneTrackBufferFrames(int bufferSizeFrames, int bufferCapacityFrames) {
+        return Math.max(bufferSizeFrames, bufferCapacityFrames);
+    }
+
+    /**
      * The tune carrier is up: start the max-on clock now, so PTT/audio setup
      * doesn't eat into the operator's tune time (issue #982). Logs the setup
      * latency and shows the full timeout on the chip straight away. Returns
@@ -3580,7 +3594,9 @@ public class FT8TransmitSignal {
             // Same as the FT8 over: restore media volume on the routed track,
             // before the carrier starts (issue #985).
             radio.ks3ckc.ft8af.MediaVolumeRestore.restore(GeneralVariables.getMainContext(), "tune");
-            final int bufferFrames = track.getBufferSizeInFrames();
+            final int bufferFrames = tuneTrackBufferFrames(track.getBufferSizeInFrames(),
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
+                            ? track.getBufferCapacityInFrames() : 0);
             GeneralVariables.fileLog(String.format(java.util.Locale.ROOT,
                     "TUNE: track playing after %d ms (buffer %d frames)",
                     SystemClock.elapsedRealtime() - startedAtElapsed, bufferFrames));

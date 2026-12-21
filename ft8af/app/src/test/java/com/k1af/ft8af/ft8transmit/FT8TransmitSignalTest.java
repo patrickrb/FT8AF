@@ -442,6 +442,20 @@ public class FT8TransmitSignalTest {
     }
 
     @Test
+    public void tuneTrackBuffer_isTheLargerOfSizeAndCapacity() {
+        // An effective size set below the capacity must not make the
+        // frames-written signal fire early.
+        assertThat(FT8TransmitSignal.tuneTrackBufferFrames(4_800, 9_600)).isEqualTo(9_600);
+        assertThat(FT8TransmitSignal.tuneTrackBufferFrames(9_600, 9_600)).isEqualTo(9_600);
+        // API 23 has no capacity getter.
+        assertThat(FT8TransmitSignal.tuneTrackBufferFrames(9_600, 0)).isEqualTo(9_600);
+        // Neither known (an error code): tuneToneReachedOutput then ignores it.
+        assertThat(FT8TransmitSignal.tuneTrackBufferFrames(-3, 0)).isEqualTo(0);
+        assertThat(FT8TransmitSignal.tuneToneReachedOutput(0, 48_000,
+                FT8TransmitSignal.tuneTrackBufferFrames(-3, 0))).isFalse();
+    }
+
+    @Test
     public void tuneTone_unknownBufferSizeLeavesOnlyThePlaybackHead() {
         // No capacity to compare against: written frames alone prove nothing.
         assertThat(FT8TransmitSignal.tuneToneReachedOutput(0, 48_000, 0)).isFalse();
