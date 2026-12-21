@@ -424,10 +424,29 @@ public class FT8TransmitSignalTest {
 
     @Test
     public void tuneTone_notOnUntilThePlaybackHeadMoves() {
-        // play() and buffered writes alone don't put a tone on the air.
-        assertThat(FT8TransmitSignal.tuneToneReachedOutput(0)).isFalse();
-        assertThat(FT8TransmitSignal.tuneToneReachedOutput(1)).isTrue();
-        assertThat(FT8TransmitSignal.tuneToneReachedOutput(4_800)).isTrue();
+        // play() and buffered writes alone don't put a tone on the air: with
+        // 9600 frames of buffer, 2400 written proves nothing was played.
+        assertThat(FT8TransmitSignal.tuneToneReachedOutput(0, 2_400, 9_600)).isFalse();
+        assertThat(FT8TransmitSignal.tuneToneReachedOutput(1, 2_400, 9_600)).isTrue();
+        assertThat(FT8TransmitSignal.tuneToneReachedOutput(4_800, 7_200, 9_600)).isTrue();
+    }
+
+    @Test
+    public void tuneTone_onOnceMoreIsWrittenThanTheBufferHolds() {
+        // A head stuck at 0 (some devices, for a while after play()) must not
+        // read as "no carrier": a blocking write past the buffer's capacity
+        // means the output has taken samples.
+        assertThat(FT8TransmitSignal.tuneToneReachedOutput(0, 9_600, 9_600)).isFalse();
+        assertThat(FT8TransmitSignal.tuneToneReachedOutput(0, 9_601, 9_600)).isTrue();
+        assertThat(FT8TransmitSignal.tuneToneReachedOutput(0, 48_000, 9_600)).isTrue();
+    }
+
+    @Test
+    public void tuneTone_unknownBufferSizeLeavesOnlyThePlaybackHead() {
+        // No capacity to compare against: written frames alone prove nothing.
+        assertThat(FT8TransmitSignal.tuneToneReachedOutput(0, 48_000, 0)).isFalse();
+        assertThat(FT8TransmitSignal.tuneToneReachedOutput(0, 48_000, -1)).isFalse();
+        assertThat(FT8TransmitSignal.tuneToneReachedOutput(1, 0, 0)).isTrue();
     }
 
     // ---- tuneBlockReason (issue #408) ----------------------------------------
