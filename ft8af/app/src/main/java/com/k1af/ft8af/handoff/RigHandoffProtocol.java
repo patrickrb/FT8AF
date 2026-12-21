@@ -6,7 +6,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The wire contract the ks3ckc radio apps (FT8AF, SSTVAF, RTTYAF, JTTYAF) use to hand one
+ * The wire contract the ks3ckc radio apps (FT8AF, SSTVAF, RTTYAF, JTTYAF, CWAF) use to hand one
  * rig between them. Pure and Android-free so it is unit-testable and can be copied
  * verbatim into every app of the family — the constants below ARE the protocol, so they
  * must be byte-identical in all of them.
@@ -71,7 +71,8 @@ public final class RigHandoffProtocol {
                     "radio.ks3ckc.ft8af",
                     "radio.ks3ckc.sstvaf",
                     "radio.ks3ckc.rttyaf",
-                    "radio.ks3ckc.jttyaf"));
+                    "radio.ks3ckc.jttyaf",
+                    "radio.ks3ckc.cwaf"));
 
     /** The family members a takeover is sent to: everyone but the sender itself. */
     public static List<String> siblingsOf(String selfPackage) {

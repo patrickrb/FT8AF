@@ -9,6 +9,7 @@ public class RigHandoffProtocolTest {
 
     private static final String SELF = "radio.ks3ckc.sstvaf";
     private static final String FT8AF = "radio.ks3ckc.ft8af";
+    private static final String CWAF = "radio.ks3ckc.cwaf";
     private static final long NOW = 1_000_000L;
 
     @Test
@@ -25,15 +26,27 @@ public class RigHandoffProtocolTest {
                 .isEqualTo("radio.ks3ckc.rig.extra.SENT_AT_MS");
         assertThat(RigHandoffProtocol.FAMILY_PACKAGES).containsExactly(
                 "radio.ks3ckc.ft8af", "radio.ks3ckc.sstvaf",
-                "radio.ks3ckc.rttyaf", "radio.ks3ckc.jttyaf").inOrder();
+                "radio.ks3ckc.rttyaf", "radio.ks3ckc.jttyaf",
+                "radio.ks3ckc.cwaf").inOrder();
     }
 
     @Test
     public void siblingsOf_isEveryFamilyMemberButSelf() {
         assertThat(RigHandoffProtocol.siblingsOf(SELF)).containsExactly(
-                "radio.ks3ckc.ft8af", "radio.ks3ckc.rttyaf", "radio.ks3ckc.jttyaf");
+                "radio.ks3ckc.ft8af", "radio.ks3ckc.rttyaf", "radio.ks3ckc.jttyaf",
+                "radio.ks3ckc.cwaf");
         // An app outside the family still addresses the whole family.
-        assertThat(RigHandoffProtocol.siblingsOf("com.example.other")).hasSize(4);
+        assertThat(RigHandoffProtocol.siblingsOf("com.example.other")).hasSize(5);
+    }
+
+    @Test
+    public void cwaf_isAFamilyMember_askedAndObeyedLikeAnyOther() {
+        // CWAF joined the family after the first release of the handoff. Until it was on
+        // this list FT8AF neither told it to let go of the rig nor let go when it asked.
+        assertThat(RigHandoffProtocol.siblingsOf(FT8AF)).contains(CWAF);
+        assertThat(RigHandoffProtocol.shouldHonor(FT8AF, CWAF, null, NOW, NOW)).isTrue();
+        assertThat(RigHandoffProtocol.shouldHonor(FT8AF, CWAF, CWAF, NOW, NOW)).isTrue();
+        assertThat(RigHandoffProtocol.displayName(CWAF)).isEqualTo("CWAF");
     }
 
     @Test
