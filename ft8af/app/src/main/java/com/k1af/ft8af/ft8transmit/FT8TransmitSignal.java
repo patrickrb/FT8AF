@@ -3522,16 +3522,25 @@ public class FT8TransmitSignal {
                 return; // stopped while waiting; never keyed
             }
             long waitedMs = SystemClock.elapsedRealtime() - startedAtElapsed;
-            // Starts the setup clock: the carrier has SETUP_TIMEOUT_MS from here.
+            // Key-down can block (CAT write, SCO teardown, RX pause): it has
+            // KEY_DOWN_TIMEOUT_MS from here.
             tuneController.markKeyed(session);
             countedKeyed = true;
             onDoTransmitted.onTuneKeyDown();
             keyed = true;
+            // The carrier has SETUP_TIMEOUT_MS from here; the time key-down
+            // took doesn't come out of it.
+            tuneController.markKeyDownDone(session);
             // Setup timing, phase by phase: a carrier that comes up late (or not
             // at all) shows here which step the time went to (#982).
             GeneralVariables.fileLog(String.format(java.util.Locale.ROOT,
                     "TUNE: keyed after %d ms (waited %d ms for the previous tune)",
                     SystemClock.elapsedRealtime() - startedAtElapsed, waitedMs));
+            if (!tuneController.shouldContinue(session)) {
+                // Stopped, or key-down overran, while it blocked: no carrier,
+                // not even a QMX TA blip. finally below unkeys.
+                return;
+            }
             // Full max-on (the clock hasn't started), not the last tune's value.
             // Skipped if this session was stopped (and maybe replaced) while
             // key-down blocked: the button must not flip back to Stop.
