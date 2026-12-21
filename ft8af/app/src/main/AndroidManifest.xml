@@ -40,6 +40,7 @@
         <package android:name="radio.ks3ckc.sstvaf" />
         <package android:name="radio.ks3ckc.rttyaf" />
         <package android:name="radio.ks3ckc.jttyaf" />
+        <package android:name="radio.ks3ckc.cwaf" />
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
