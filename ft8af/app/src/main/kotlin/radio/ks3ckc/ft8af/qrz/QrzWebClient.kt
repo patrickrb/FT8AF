@@ -163,7 +163,7 @@ object QrzWebClient {
         log(
             "QRZ profile page turned the app away: $reason. Not asking again for " +
                 "${BLOCK_BACKOFF_MS / 60_000} min; until then photos need the QRZ XML login " +
-                "(Settings > Logging > QRZ Profile Lookup)",
+                "(Settings > Logging & Awards > QRZ Profile Lookup)",
         )
     }
 
