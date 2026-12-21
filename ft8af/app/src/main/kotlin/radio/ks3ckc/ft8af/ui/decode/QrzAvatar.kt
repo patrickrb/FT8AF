@@ -21,17 +21,16 @@ import androidx.compose.ui.text.font.FontWeight
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import androidx.compose.ui.platform.LocalContext
-import radio.ks3ckc.ft8af.qrz.QrzWebClient
-import radio.ks3ckc.ft8af.qrz.QrzXmlClient
+import radio.ks3ckc.ft8af.qrz.resolveQrzProfileImage
 import radio.ks3ckc.ft8af.theme.Accent
 import radio.ks3ckc.ft8af.theme.BgElev
 import radio.ks3ckc.ft8af.theme.GeistMonoFamily
 
 /**
- * Circular avatar for a callsign. Resolves the profile photo via the
- * public QRZ profile page (works for free QRZ accounts); falls back to
- * the XML API when configured, and finally to a two-letter initials
- * chip when no image is available.
+ * Circular avatar for a callsign. The photo comes from the QRZ XML API when
+ * the operator has entered a QRZ login, else from the public QRZ profile page
+ * (which QRZ may refuse to apps; see [resolveQrzProfileImage]). With no photo
+ * it is a two-letter initials chip.
  */
 @Composable
 fun QrzAvatar(
@@ -43,11 +42,7 @@ fun QrzAvatar(
     val context = LocalContext.current
 
     LaunchedEffect(callsign) {
-        // Public profile page works for any account (no subscription
-        // required). If it doesn't return anything, try the XML API as a
-        // secondary path for users with a QRZ XML subscription configured.
-        imageUrl = QrzWebClient.fetchProfileImage(callsign)
-            ?: QrzXmlClient.lookup(callsign)?.imageUrl
+        imageUrl = resolveQrzProfileImage(callsign)
     }
 
     Box(

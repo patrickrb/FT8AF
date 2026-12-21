@@ -1397,6 +1397,16 @@ private fun QrzCredsDialog(
                 fontSize = 12.sp,
                 lineHeight = 16.sp,
             )
+            // Only once QRZ has actually turned the app away in this run: it
+            // is the one place that says why callsigns lost their photos.
+            if (radio.ks3ckc.ft8af.qrz.QrzWebClient.isBlocked()) {
+                Text(
+                    text = stringResource(R.string.settings_qrz_page_blocked),
+                    color = TextPrimary,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                )
+            }
 
             OutlinedTextField(
                 value = userInput,

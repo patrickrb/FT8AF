@@ -3345,21 +3345,25 @@ public class FT8TransmitSignal {
                 GeneralVariables.connectMode == ConnectMode.NETWORK,
                 GeneralVariables.audioOutputDeviceId == -1
                         && GeneralVariables.usbAudioOutputVendorId != 0);
+        // showTuneToast, not ToastMessage: the Compose launcher never displays
+        // the latter, so a refused TUNE tap used to do nothing at all on screen.
         switch (block) {
             case TX_ACTIVE:
-                ToastMessage.show(GeneralVariables.getStringFromResource(R.string.tune_blocked_tx));
+                radio.ks3ckc.ft8af.TuneFeedbackKt.showTuneToast(
+                        GeneralVariables.getStringFromResource(R.string.tune_blocked_tx));
                 return false;
             case SWR_LOCKED:
-                ToastMessage.show(GeneralVariables.getStringFromResource(R.string.swr_lockout_toast));
+                radio.ks3ckc.ft8af.TuneFeedbackKt.showTuneToast(
+                        GeneralVariables.getStringFromResource(R.string.swr_lockout_toast));
                 return false;
             case WSPR_FREQUENCY:
-                ToastMessage.show(String.format(
+                radio.ks3ckc.ft8af.TuneFeedbackKt.showTuneToast(String.format(
                         GeneralVariables.getStringFromResource(R.string.use_wspr2_error)
                         , BaseRigOperation.getFrequencyAllInfo(GeneralVariables.band)));
                 return false;
             case UNSUPPORTED_ROUTE:
-                ToastMessage.show(GeneralVariables.getStringFromResource(
-                        R.string.tune_unavailable_route));
+                radio.ks3ckc.ft8af.TuneFeedbackKt.showTuneToast(
+                        GeneralVariables.getStringFromResource(R.string.tune_unavailable_route));
                 return false;
             case NONE:
             default:
@@ -3387,13 +3391,14 @@ public class FT8TransmitSignal {
     /**
      * TUNE on a QMX with CAT tones: one steady TA at the TX offset until the
      * tune controller says stop, then {@code TA0;}. No audio, so the tune
-     * level setting does not apply.
+     * level setting does not apply. Returns how long the carrier was up in ms,
+     * or -1 if it never came up.
      */
-    private void runQmxCatTune(long session, float offsetHz) {
+    private long runQmxCatTune(long session, float offsetHz) {
         GeneralVariables.fileLog(String.format(java.util.Locale.ROOT,
                 "TUNE: QMX CAT tone %.1f Hz", offsetHz));
         onDoTransmitted.sendQmxCatCommand(QmxCatTones.taCommand(offsetHz));
-        markTuneCarrierOn(session);
+        long carrierOnAt = markTuneCarrierOn(session) ? SystemClock.elapsedRealtime() : -1;
         int lastPostedSec = -1;
         try {
             while (tuneController.shouldContinue(session)) {
@@ -3412,31 +3417,64 @@ public class FT8TransmitSignal {
         } finally {
             onDoTransmitted.sendQmxCatCommand(QmxCatTones.KEY_UP);
         }
+        return carrierOnAt < 0 ? -1 : SystemClock.elapsedRealtime() - carrierOnAt;
     }
 
     /**
-     * Whether the tune tone has started playing out, from the track's playback
-     * head (frames rendered since {@code play()}). Buffered samples don't count:
-     * until the head moves, no tone has reached the rig.
+     * Whether the tune tone has started playing out. Buffered samples don't
+     * count: until the output pulls them, no tone has reached the rig.
+     *
+     * <p>The playback head (frames rendered since {@code play()}) is the direct
+     * signal. Some devices leave it at 0 for a while after {@code play()}, and
+     * the setup timeout would end a tune that is in fact on the air, so there is
+     * a second one: a blocking write only returns once the track has room, so
+     * more frames accepted than the track's buffer holds means the output has
+     * taken some.
+     *
+     * @param playbackHeadFrames {@code AudioTrack.getPlaybackHeadPosition()}
+     * @param framesWritten      frames accepted by blocking writes so far
+     * @param bufferFrames       the track's buffer capacity in frames; 0 or
+     *                           less when unknown, which disables that signal
      */
-    static boolean tuneToneReachedOutput(int playbackHeadFrames) {
-        return playbackHeadFrames > 0;
+    static boolean tuneToneReachedOutput(int playbackHeadFrames, long framesWritten,
+                                         int bufferFrames) {
+        if (playbackHeadFrames > 0) {
+            return true;
+        }
+        return bufferFrames > 0 && framesWritten > bufferFrames;
+    }
+
+    /**
+     * The most frames the tune track can hold before a blocking write has to
+     * wait for the output, for {@link #tuneToneReachedOutput}. The larger of the
+     * two figures Android reports: the effective size can be set below the
+     * capacity, and counting a tone as on the air too early is the unsafe side.
+     *
+     * @param bufferSizeFrames     {@code AudioTrack.getBufferSizeInFrames()}
+     * @param bufferCapacityFrames {@code AudioTrack.getBufferCapacityInFrames()},
+     *                             or 0 where it doesn't exist (API 23)
+     */
+    static int tuneTrackBufferFrames(int bufferSizeFrames, int bufferCapacityFrames) {
+        return Math.max(bufferSizeFrames, bufferCapacityFrames);
     }
 
     /**
      * The tune carrier is up: start the max-on clock now, so PTT/audio setup
      * doesn't eat into the operator's tune time (issue #982). Logs the setup
-     * latency and shows the full timeout on the chip straight away.
+     * latency and shows the full timeout on the chip straight away. Returns
+     * false when the clock didn't start: already on, or setup outran
+     * {@link TuneController#SETUP_TIMEOUT_MS} and the session ended instead.
      */
-    private void markTuneCarrierOn(long session) {
+    private boolean markTuneCarrierOn(long session) {
         long setupMs = tuneController.markCarrierOn(session);
         if (setupMs < 0) {
-            return; // already on, or setup outran its grace and the session timed out
+            return false;
         }
         GeneralVariables.fileLog(String.format(java.util.Locale.ROOT,
                 "TUNE: carrier on after %d ms", setupMs));
         mutableTuneRemainingSec.postValue(
                 (int) Math.ceil(tuneController.remainingMs() / 1000.0));
+        return true;
     }
 
     /** The tune level (0..100) resolved from settings, as an amplitude 0..1. */
@@ -3455,6 +3493,11 @@ public class FT8TransmitSignal {
      */
     private void playTuneTone(long session, List<Thread> previous) {
         long startedAt = System.currentTimeMillis();
+        long startedAtElapsed = SystemClock.elapsedRealtime();
+        // When the carrier came up and how long it stayed up, for the stop log
+        // line; -1 if it never did.
+        long carrierOnAt = -1;
+        long carrierMs = -1;
         float offsetHz = GeneralVariables.getBaseFrequency();
         AudioTrack track = null;
         boolean countedKeyed = false;
@@ -3478,10 +3521,26 @@ public class FT8TransmitSignal {
             if (!tuneController.shouldContinue(session)) {
                 return; // stopped while waiting; never keyed
             }
-            tuneController.markKeyed();
+            long waitedMs = SystemClock.elapsedRealtime() - startedAtElapsed;
+            // Key-down can block (CAT write, SCO teardown, RX pause): it has
+            // KEY_DOWN_TIMEOUT_MS from here.
+            tuneController.markKeyed(session);
             countedKeyed = true;
             onDoTransmitted.onTuneKeyDown();
             keyed = true;
+            // The carrier has SETUP_TIMEOUT_MS from here; the time key-down
+            // took doesn't come out of it.
+            tuneController.markKeyDownDone(session);
+            // Setup timing, phase by phase: a carrier that comes up late (or not
+            // at all) shows here which step the time went to (#982).
+            GeneralVariables.fileLog(String.format(java.util.Locale.ROOT,
+                    "TUNE: keyed after %d ms (waited %d ms for the previous tune)",
+                    SystemClock.elapsedRealtime() - startedAtElapsed, waitedMs));
+            if (!tuneController.shouldContinue(session)) {
+                // Stopped, or key-down overran, while it blocked: no carrier,
+                // not even a QMX TA blip. finally below unkeys.
+                return;
+            }
             // Full max-on (the clock hasn't started), not the last tune's value.
             // Skipped if this session was stopped (and maybe replaced) while
             // key-down blocked: the button must not flip back to Stop.
@@ -3492,7 +3551,7 @@ public class FT8TransmitSignal {
             });
 
             if (onDoTransmitted.supportQmxCatTones()) {
-                runQmxCatTune(session, offsetHz);
+                carrierMs = runQmxCatTune(session, offsetHz);
                 return; // finally below unkeys
             }
 
@@ -3544,6 +3603,12 @@ public class FT8TransmitSignal {
             // Same as the FT8 over: restore media volume on the routed track,
             // before the carrier starts (issue #985).
             radio.ks3ckc.ft8af.MediaVolumeRestore.restore(GeneralVariables.getMainContext(), "tune");
+            final int bufferFrames = tuneTrackBufferFrames(track.getBufferSizeInFrames(),
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
+                            ? track.getBufferCapacityInFrames() : 0);
+            GeneralVariables.fileLog(String.format(java.util.Locale.ROOT,
+                    "TUNE: track playing after %d ms (buffer %d frames)",
+                    SystemClock.elapsedRealtime() - startedAtElapsed, bufferFrames));
 
             TuneToneGenerator generator = new TuneToneGenerator(offsetHz, sampleRate,
                     Math.max(1, sampleRate / 200)); // ~5ms ramp
@@ -3553,8 +3618,12 @@ public class FT8TransmitSignal {
                     layout.isStereo() ? new float[layout.samplesForFrames(chunkSamples)] : null;
             int lastPostedSec = -1;
             boolean carrierOn = false;
+            long framesWritten = 0;
             while (true) {
                 if (!tuneController.shouldContinue(session)) {
+                    if (carrierOnAt >= 0 && carrierMs < 0) {
+                        carrierMs = SystemClock.elapsedRealtime() - carrierOnAt;
+                    }
                     generator.requestStop(); // final chunk(s) ramp to zero
                 }
                 // Level read fresh per chunk so a settings change lands mid-tune,
@@ -3577,11 +3646,15 @@ public class FT8TransmitSignal {
                     tuneController.requestStop(session, TuneController.STOP_ERROR);
                     break;
                 }
+                framesWritten += layout.framesFromSamples(writeResult);
                 // play() on an empty stream track renders nothing, and a write
-                // only buffers; the carrier is on once the head starts moving.
-                if (!carrierOn && tuneToneReachedOutput(track.getPlaybackHeadPosition())) {
+                // only buffers; the carrier is on once the output takes samples.
+                if (!carrierOn && tuneToneReachedOutput(track.getPlaybackHeadPosition(),
+                        framesWritten, bufferFrames)) {
                     carrierOn = true;
-                    markTuneCarrierOn(session);
+                    if (markTuneCarrierOn(session)) {
+                        carrierOnAt = SystemClock.elapsedRealtime();
+                    }
                 }
                 if (!tuneController.ownsSession(session)) {
                     continue; // ramping out; the chip belongs to the new session
@@ -3600,6 +3673,10 @@ public class FT8TransmitSignal {
             // stops and PTT drops here. Scoped: a no-op if the operator has
             // already started the next tune.
             tuneController.requestStop(session, TuneController.STOP_ERROR);
+            if (carrierOnAt >= 0 && carrierMs < 0) {
+                // Left the loop on a write error or an exception, mid-carrier.
+                carrierMs = SystemClock.elapsedRealtime() - carrierOnAt;
+            }
             if (track != null) {
                 try {
                     track.stop();
@@ -3624,14 +3701,16 @@ public class FT8TransmitSignal {
             tuneController.publishTuningState(session, false,
                     () -> mutableIsTuning.postValue(false));
             String reason = tuneController.stopReason(session);
-            GeneralVariables.fileLog(String.format(
-                    "TUNE: stop reason=%s durationMs=%d offset=%.0fHz",
-                    reason, System.currentTimeMillis() - startedAt, offsetHz));
-            if (TuneController.STOP_TIMEOUT.equals(reason)) {
-                ToastMessage.show(String.format(
-                        GeneralVariables.getStringFromResource(R.string.tune_stopped_timeout),
-                        TuneController.clampMaxOnSeconds(GeneralVariables.tuneMaxOnSeconds)));
-            }
+            // carrierMs is the tone's time on the air (what the timeout caps);
+            // durationMs also counts keying, audio setup and teardown.
+            GeneralVariables.fileLog(String.format(java.util.Locale.ROOT,
+                    "TUNE: stop reason=%s carrierMs=%d durationMs=%d offset=%.0fHz",
+                    reason, carrierMs, System.currentTimeMillis() - startedAt, offsetHz));
+            // A tune that ended on its own says why, on screen: without this a
+            // short or missing carrier looks like a timer that can't count.
+            radio.ks3ckc.ft8af.TuneFeedbackKt.showTuneToast(
+                    radio.ks3ckc.ft8af.TuneFeedbackKt.tuneStopMessage(reason,
+                            TuneController.clampMaxOnSeconds(GeneralVariables.tuneMaxOnSeconds)));
         }
     }
 
