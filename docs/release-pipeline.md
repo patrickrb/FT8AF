@@ -90,6 +90,32 @@ semver baseline until a production tag is cut.
 
 `versionCode` is unchanged: still `GITHUB_RUN_NUMBER + 1000`.
 
+### The Play upload and its retries
+
+The upload to Play is the job's last act and is deliberately non-blocking: the
+signed AAB and the GitHub prerelease exist by then, and Play can refuse an
+upload for reasons CI doesn't control. Two of those reasons are routine:
+
+- **The review flag.** The edit commit demands one value of
+  `changesNotSentForReview` and rejects the other, and which one depends on
+  review state in Play Console.
+- **A transient failure**, such as *"This edit has expired"* part-way through
+  the upload.
+
+A step can't tell them apart, so the job makes up to four attempts, alternating
+the flag (`false`, `true`, `false`, `true`), each only if every one before it
+failed. One transient failure therefore can't use up the only attempt that
+carried the right flag, which is how `android-dev.1573` published nothing
+(issue #1016).
+
+**A green run does not mean the build reached Play.** The publish steps show as
+passed in the step list even when the upload failed (`continue-on-error`). What
+tells the truth is the run summary's `Play track: … (publish: success|failure)`
+line, the `Play publish … failed on every attempt` warning, and, within about
+ten minutes, `tracks.json` on the `state/play-tracks` branch. When every attempt
+failed, re-running the `build` job publishes the same release: same tag, same
+`versionCode`, which Play has not seen because nothing was committed.
+
 The helper `.github/scripts/android-next-version.sh` does the bump arithmetic
 and has a self-test (`--self-test`).
 
@@ -98,7 +124,9 @@ Run the offline selector truth tables with
 They execute the actual workflow shell across PR/dev/main/tag refs (plus the
 retired `staging` ref, which must not release) and
 unsupported events, verify prerelease/Play inputs, re-run reuse, empty app
-changes, and desktop versions with and without production tag history. Both
+changes, and desktop versions with and without production tag history. They
+also walk the Play upload attempts against a model of Play (either review flag,
+a transient failure on any attempt, a publish that never lands). Both
 platform detect jobs run them before any builds or publishing. The separate
 `test_release_notes.py` suite stubs the paid API and proves first internal
 attempt only, with deterministic retry fallbacks and saved-note reuse.
