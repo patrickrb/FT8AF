@@ -1117,6 +1117,8 @@
     <string name="tune_button" translatable="false">TUNE</string>
     <string name="tune_content_description">Tune — start the rig\'s tuner or transmit a steady carrier for antenna tuning</string>
     <string name="tune_stopped_timeout">Tune stopped after %1$d s</string>
+    <string name="tune_stopped_no_carrier">Tune stopped: no tone reached the radio within %1$d s. Check the audio output</string>
+    <string name="tune_stopped_error">Tune stopped by an error (audio output or radio link)</string>
     <string name="tune_blocked_tx">Stop the CQ/QSO before tuning</string>
     <string name="tune_unavailable_route">Tune is not yet supported on this audio route</string>
     <string name="tune_atu_started">Rig antenna tuner started (the rig controls how long it runs)</string>

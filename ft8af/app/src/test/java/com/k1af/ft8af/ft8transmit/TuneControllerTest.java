@@ -139,59 +139,302 @@ public class TuneControllerTest {
         assertThat(c.lastStopReason()).isEqualTo(TuneController.STOP_TIMEOUT);
     }
 
+    // --- Setup is bounded on its own, and never comes out of the carrier ---
+    // (#982 follow-up: "tune time is random from 0 to something")
+
     @Test
-    public void setupGrace_boundsASessionThatNeverReachesCarrierOn() {
+    public void slowSetup_stillGetsTheFullMaxOn() {
+        // Keying and audio took 3.5 s to bring the tone up. The old rule capped
+        // the session at max-on + 2 s from the tap, so this carrier got 3.5 s.
         FakeClock clock = new FakeClock();
         TuneController c = new TuneController(clock);
         long t0 = clock.now;
-        c.tryStart(5);
-        clock.now = t0 + 5_000 + TuneController.SETUP_GRACE_MS - 1;
-        assertThat(c.shouldContinue()).isTrue();
-        clock.now = t0 + 5_000 + TuneController.SETUP_GRACE_MS;
-        assertThat(c.shouldContinue()).isFalse();
-        assertThat(c.lastStopReason()).isEqualTo(TuneController.STOP_TIMEOUT);
+        long id = c.tryStartSession(5);
+        c.markKeyed(id);
+        clock.now = t0 + 1_500;
+        assertThat(c.markKeyDownDone(id)).isTrue();
+        clock.now = t0 + 3_500;
+        assertThat(c.markCarrierOn(id)).isEqualTo(3_500L);
+        assertThat(c.remainingMs()).isEqualTo(5_000L);
+
+        clock.now = t0 + 3_500 + 4_999;
+        assertThat(c.shouldContinue(id)).isTrue();
+        clock.now = t0 + 3_500 + 5_000;
+        assertThat(c.shouldContinue(id)).isFalse();
+        assertThat(c.stopReason(id)).isEqualTo(TuneController.STOP_TIMEOUT);
     }
 
     @Test
-    public void carrierOnAfterTheSetupGrace_timesOutInsteadOfRearming() {
-        // The worker doesn't poll during setup; a late carrier-on must not
-        // hand a hung setup a fresh max-on.
+    public void carrierLength_doesNotDependOnSetupTime() {
+        long[] setups = {0, 500, 2_000, 2_001, 3_000, TuneController.SETUP_TIMEOUT_MS - 1};
+        for (long setup : setups) {
+            FakeClock clock = new FakeClock();
+            TuneController c = new TuneController(clock);
+            long id = c.tryStartSession(5);
+            c.markKeyed(id);
+            c.markKeyDownDone(id);
+            clock.now += setup;
+            assertThat(c.markCarrierOn(id)).isEqualTo(setup);
+            long carrierOn = clock.now;
+
+            clock.now = carrierOn + 4_999;
+            assertThat(c.shouldContinue(id)).isTrue();
+            clock.now = carrierOn + 5_000;
+            assertThat(c.shouldContinue(id)).isFalse();
+            assertThat(c.stopReason(id)).isEqualTo(TuneController.STOP_TIMEOUT);
+        }
+    }
+
+    @Test
+    public void slowKeyDown_doesNotEatTheSetupWindow() {
+        // Code review of #1013: one 5 s window from before key-down meant a rig
+        // link that takes 4 s to key left the audio path 1 s, and a tune that
+        // used to run ended as "no-carrier". Each phase has its own window.
         FakeClock clock = new FakeClock();
         TuneController c = new TuneController(clock);
-        c.tryStart(5);
-        clock.now += 5_000 + TuneController.SETUP_GRACE_MS;
-        assertThat(c.markCarrierOn()).isEqualTo(-1L);
+        long t0 = clock.now;
+        long id = c.tryStartSession(10);
+        c.markKeyed(id);
+        clock.now = t0 + 4_000; // key-down returned after 4 s
+        assertThat(c.markKeyDownDone(id)).isTrue();
+
+        clock.now = t0 + 4_000 + TuneController.SETUP_TIMEOUT_MS - 1; // audio: 4.999 s more
+        assertThat(c.shouldContinue(id)).isTrue();
+        assertThat(c.markCarrierOn(id)).isEqualTo(4_000 + TuneController.SETUP_TIMEOUT_MS - 1);
+        assertThat(c.remainingMs()).isEqualTo(10_000L);
+
+        long carrierOn = clock.now;
+        clock.now = carrierOn + 9_999;
+        assertThat(c.shouldContinue(id)).isTrue();
+        clock.now = carrierOn + 10_000;
+        assertThat(c.shouldContinue(id)).isFalse();
+        assertThat(c.stopReason(id)).isEqualTo(TuneController.STOP_TIMEOUT);
+    }
+
+    @Test
+    public void setupTimeout_endsAKeyedSessionWithNoCarrier() {
+        FakeClock clock = new FakeClock();
+        TuneController c = new TuneController(clock);
+        long t0 = clock.now;
+        long id = c.tryStartSession(5);
+        c.markKeyed(id);
+        assertThat(c.markKeyDownDone(id)).isTrue();
+        clock.now = t0 + TuneController.SETUP_TIMEOUT_MS - 1;
+        assertThat(c.shouldContinue(id)).isTrue();
+        clock.now = t0 + TuneController.SETUP_TIMEOUT_MS;
+        assertThat(c.shouldContinue(id)).isFalse();
         assertThat(c.isActive()).isFalse();
-        assertThat(c.shouldContinue()).isFalse();
-        assertThat(c.lastStopReason()).isEqualTo(TuneController.STOP_TIMEOUT);
+        // Not "timeout": the operator never got a carrier, let alone the full time.
+        assertThat(c.stopReason(id)).isEqualTo(TuneController.STOP_NO_CARRIER);
     }
 
     @Test
-    public void slowSetupWithinTheProvisionalDeadline_neverExtendsTheSession() {
-        // Setup took longer than the grace but carrier-on still beat the
-        // provisional deadline: the carrier gets what is left of it, never a
-        // fresh max-on that would keep PTT keyed past max-on plus the grace.
+    public void setupTimeout_doesNotGrowWithMaxOn() {
+        // Keyed with no carrier used to be allowed for max-on + 2 s: 62 s at
+        // the top setting. Now it's the same short bound whatever max-on is.
+        FakeClock clock = new FakeClock();
+        TuneController c = new TuneController(clock);
+        long id = c.tryStartSession(TuneController.MAX_MAX_ON_SECONDS);
+        c.markKeyed(id);
+        c.markKeyDownDone(id);
+        clock.now += TuneController.SETUP_TIMEOUT_MS;
+        assertThat(c.shouldContinue(id)).isFalse();
+        assertThat(c.stopReason(id)).isEqualTo(TuneController.STOP_NO_CARRIER);
+    }
+
+    @Test
+    public void carrierOnAfterTheSetupTimeout_endsAsNoCarrierInsteadOfRearming() {
+        // The worker doesn't poll during setup; a late carrier-on must not
+        // hand a hung setup a max-on on top of it.
+        FakeClock clock = new FakeClock();
+        TuneController c = new TuneController(clock);
+        long id = c.tryStartSession(5);
+        c.markKeyed(id);
+        c.markKeyDownDone(id);
+        clock.now += TuneController.SETUP_TIMEOUT_MS;
+        assertThat(c.markCarrierOn(id)).isEqualTo(-1L);
+        assertThat(c.isActive()).isFalse();
+        assertThat(c.shouldContinue(id)).isFalse();
+        assertThat(c.stopReason(id)).isEqualTo(TuneController.STOP_NO_CARRIER);
+    }
+
+    @Test
+    public void keyedTime_neverExceedsKeyDownPlusSetupPlusMaxOn() {
+        // Worst case: key-down returns in its last millisecond, and the carrier
+        // comes up in the last millisecond of setup.
         FakeClock clock = new FakeClock();
         TuneController c = new TuneController(clock);
         long t0 = clock.now;
-        c.tryStart(5);
-        clock.now = t0 + 6_900;
-        assertThat(c.markCarrierOn()).isEqualTo(6_900L);
-        assertThat(c.remainingMs()).isEqualTo(100L);
-        clock.now = t0 + 5_000 + TuneController.SETUP_GRACE_MS - 1;
-        assertThat(c.shouldContinue()).isTrue();
-        clock.now = t0 + 5_000 + TuneController.SETUP_GRACE_MS;
-        assertThat(c.shouldContinue()).isFalse();
-        assertThat(c.lastStopReason()).isEqualTo(TuneController.STOP_TIMEOUT);
+        long id = c.tryStartSession(5);
+        c.markKeyed(id);
+        long keyDownDone = t0 + TuneController.KEY_DOWN_TIMEOUT_MS - 1;
+        clock.now = keyDownDone;
+        assertThat(c.markKeyDownDone(id)).isTrue();
+        long carrierOn = keyDownDone + TuneController.SETUP_TIMEOUT_MS - 1;
+        clock.now = carrierOn;
+        assertThat(c.markCarrierOn(id)).isEqualTo(carrierOn - t0);
+
+        clock.now = carrierOn + 4_999;
+        assertThat(c.shouldContinue(id)).isTrue();
+        clock.now = carrierOn + 5_000;
+        assertThat(c.shouldContinue(id)).isFalse();
+        assertThat(c.stopReason(id)).isEqualTo(TuneController.STOP_TIMEOUT);
+        assertThat(clock.now - t0).isLessThan(TuneController.KEY_DOWN_TIMEOUT_MS
+                + TuneController.SETUP_TIMEOUT_MS + 5_000);
     }
 
     @Test
-    public void setupAtTheGraceLimit_stillGetsTheFullMaxOn() {
+    public void keyDownOverrun_endsTheSessionAsAnError() {
+        // Key-down blocks and can't be interrupted; an overrun is caught when
+        // it returns, and no carrier starts that long after the tap.
         FakeClock clock = new FakeClock();
         TuneController c = new TuneController(clock);
-        c.tryStart(5);
-        clock.now += TuneController.SETUP_GRACE_MS;
-        c.markCarrierOn();
+        long t0 = clock.now;
+        long id = c.tryStartSession(10);
+        c.markKeyed(id);
+        clock.now = t0 + TuneController.KEY_DOWN_TIMEOUT_MS;
+        assertThat(c.markKeyDownDone(id)).isFalse();
+        assertThat(c.isActive()).isFalse();
+        assertThat(c.shouldContinue(id)).isFalse();
+        assertThat(c.markCarrierOn(id)).isEqualTo(-1L);
+        // The rig link, not the audio output: not "no-carrier".
+        assertThat(c.stopReason(id)).isEqualTo(TuneController.STOP_ERROR);
+    }
+
+    @Test
+    public void keyDownJustInsideItsWindow_isAccepted() {
+        FakeClock clock = new FakeClock();
+        TuneController c = new TuneController(clock);
+        long id = c.tryStartSession(10);
+        c.markKeyed(id);
+        clock.now += TuneController.KEY_DOWN_TIMEOUT_MS - 1;
+        assertThat(c.markKeyDownDone(id)).isTrue();
+        assertThat(c.shouldContinue(id)).isTrue();
+    }
+
+    @Test
+    public void keyDownDone_secondCallDoesNotPushTheSetupDeadlineOut() {
+        FakeClock clock = new FakeClock();
+        TuneController c = new TuneController(clock);
+        long t0 = clock.now;
+        long id = c.tryStartSession(5);
+        c.markKeyed(id);
+        assertThat(c.markKeyDownDone(id)).isTrue();
+        clock.now = t0 + 3_000;
+        assertThat(c.markKeyDownDone(id)).isFalse();
+        clock.now = t0 + TuneController.SETUP_TIMEOUT_MS;
+        assertThat(c.shouldContinue(id)).isFalse();
+        assertThat(c.stopReason(id)).isEqualTo(TuneController.STOP_NO_CARRIER);
+    }
+
+    @Test
+    public void keyDownDone_whenIdleOrStoppedChangesNothing() {
+        FakeClock clock = new FakeClock();
+        TuneController c = new TuneController(clock);
+        assertThat(c.markKeyDownDone(TuneController.NO_SESSION)).isFalse();
+        assertThat(c.markKeyDownDone(1)).isFalse();
+
+        // Operator tapped Stop while key-down blocked.
+        long id = c.tryStartSession(5);
+        c.markKeyed(id);
+        c.requestStop(id, TuneController.STOP_USER);
+        clock.now += 300;
+        assertThat(c.markKeyDownDone(id)).isFalse();
+        assertThat(c.shouldContinue(id)).isFalse();
+        assertThat(c.stopReason(id)).isEqualTo(TuneController.STOP_USER);
+    }
+
+    @Test
+    public void neverKeyedSession_endsAtTheBackstop() {
+        // A worker that never gets as far as keying must not leave the session
+        // (and the Tune button) active forever.
+        FakeClock clock = new FakeClock();
+        TuneController c = new TuneController(clock);
+        long t0 = clock.now;
+        long id = c.tryStartSession(5);
+        long backstop = TuneController.KEYUP_TAIL_MAX_MS + TuneController.KEY_DOWN_TIMEOUT_MS;
+        clock.now = t0 + backstop - 1;
+        assertThat(c.shouldContinue(id)).isTrue();
+        clock.now = t0 + backstop;
+        assertThat(c.shouldContinue(id)).isFalse();
+        assertThat(c.stopReason(id)).isEqualTo(TuneController.STOP_ERROR);
+    }
+
+    @Test
+    public void keyDownAfterWaitingForThePreviousWorker_getsFullWindows() {
+        // A re-tap waits for the old worker to unkey before it keys; that wait
+        // must not use up the new session's key-down or setup time.
+        FakeClock clock = new FakeClock();
+        TuneController c = new TuneController(clock);
+        long t0 = clock.now;
+        long id = c.tryStartSession(5);
+        clock.now = t0 + 4_000; // waited 4 s for the previous worker
+        c.markKeyed(id);
+        clock.now = t0 + 4_000 + TuneController.KEY_DOWN_TIMEOUT_MS - 1;
+        assertThat(c.markKeyDownDone(id)).isTrue();
+        long keyDownDone = clock.now;
+        clock.now = keyDownDone + TuneController.SETUP_TIMEOUT_MS - 1;
+        assertThat(c.shouldContinue(id)).isTrue();
+        assertThat(c.markCarrierOn(id)).isGreaterThan(0L);
+        assertThat(c.remainingMs()).isEqualTo(5_000L);
+    }
+
+    @Test
+    public void keyDown_neverPushesTheBackstopOut() {
+        FakeClock clock = new FakeClock();
+        TuneController c = new TuneController(clock);
+        long t0 = clock.now;
+        long id = c.tryStartSession(5);
+        long backstop = TuneController.KEYUP_TAIL_MAX_MS + TuneController.KEY_DOWN_TIMEOUT_MS;
+        clock.now = t0 + backstop - 100; // keyed far later than the wait allows
+        c.markKeyed(id);
+        clock.now = t0 + backstop;
+        assertThat(c.markKeyDownDone(id)).isFalse();
+        assertThat(c.shouldContinue(id)).isFalse();
+        assertThat(c.stopReason(id)).isEqualTo(TuneController.STOP_ERROR);
+    }
+
+    @Test
+    public void keyDownOfAReplacedSession_leavesTheNewSessionsClockAlone() {
+        FakeClock clock = new FakeClock();
+        TuneController c = new TuneController(clock);
+        long a = c.tryStartSession(5);
+        c.requestStop(TuneController.STOP_USER);
+        long b = c.tryStartSession(5);
+        long t1 = clock.now;
+
+        c.markKeyed(a); // stale worker: counted for SWR, but not B's key-down
+        assertThat(c.markKeyDownDone(a)).isFalse();
+
+        clock.now = t1 + TuneController.KEY_DOWN_TIMEOUT_MS;
+        assertThat(c.shouldContinue(b)).isTrue(); // B hasn't keyed: backstop only
+        c.markUnkeyed();
+    }
+
+    @Test
+    public void keyDownAfterCarrierOn_doesNotShortenTheCarrier() {
+        FakeClock clock = new FakeClock();
+        TuneController c = new TuneController(clock);
+        long id = c.tryStartSession(10);
+        c.markCarrierOn(id);
+        c.markKeyed(id);
+        assertThat(c.markKeyDownDone(id)).isFalse();
+        clock.now += TuneController.SETUP_TIMEOUT_MS;
+        assertThat(c.shouldContinue(id)).isTrue();
+        assertThat(c.remainingMs()).isEqualTo(10_000L - TuneController.SETUP_TIMEOUT_MS);
+    }
+
+    @Test
+    public void remaining_staysAtTheFullMaxOnThroughoutSetup() {
+        // The chip must not count setup down as if it were tune time.
+        FakeClock clock = new FakeClock();
+        TuneController c = new TuneController(clock);
+        long id = c.tryStartSession(5);
+        c.markKeyed(id);
+        assertThat(c.remainingMs()).isEqualTo(5_000L);
+        clock.now += 1_000;
+        c.markKeyDownDone(id);
+        clock.now += TuneController.SETUP_TIMEOUT_MS - 1;
         assertThat(c.remainingMs()).isEqualTo(5_000L);
     }
 
@@ -201,7 +444,7 @@ public class TuneControllerTest {
         TuneController c = new TuneController(clock);
         c.tryStart(5);
         clock.now += 1_200;
-        // Setup time never shows on the chip, and the grace never inflates it.
+        // Setup time never shows on the chip.
         assertThat(c.remainingMs()).isEqualTo(5_000L);
         c.markCarrierOn();
         assertThat(c.remainingMs()).isEqualTo(5_000L);

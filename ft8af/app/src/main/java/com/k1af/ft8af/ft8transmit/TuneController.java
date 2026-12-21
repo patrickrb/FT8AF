@@ -13,10 +13,13 @@ import java.util.List;
  * plain class with an injected clock:
  * <ul>
  *   <li><b>Hard max-on timeout</b>: {@link #shouldContinue()} goes false once
- *       the deadline passes even if the operator does nothing. The deadline
- *       counts from {@link #markCarrierOn()}; before that, setup is bounded by
- *       max-on plus {@link #SETUP_GRACE_MS}, and the carrier deadline never
- *       extends past that.</li>
+ *       the deadline passes even if the operator does nothing. The carrier gets
+ *       exactly max-on, counted from {@link #markCarrierOn()}, however long
+ *       keying and audio setup took.</li>
+ *   <li><b>Bounded setup</b>: key-down gets {@link #KEY_DOWN_TIMEOUT_MS}, and
+ *       the carrier must then be up within {@link #SETUP_TIMEOUT_MS} of key-down
+ *       returning or the session ends as {@link #STOP_NO_CARRIER}. PTT is never
+ *       keyed for more than those two plus max-on.</li>
  *   <li><b>Single flight</b>: {@link #tryStart} is an atomic check-and-claim;
  *       a double start is refused.</li>
  *   <li><b>Deterministic stop reason</b>: the first stop cause wins and is
@@ -42,6 +45,8 @@ public final class TuneController {
     /** Stop reasons, used for logging and operator feedback. */
     public static final String STOP_USER = "user";
     public static final String STOP_TIMEOUT = "timeout";
+    /** Keyed, but the carrier never came up within {@link #SETUP_TIMEOUT_MS}. */
+    public static final String STOP_NO_CARRIER = "no-carrier";
     public static final String STOP_TX = "tx-start";
     public static final String STOP_ERROR = "error";
 
@@ -49,13 +54,27 @@ public final class TuneController {
     public static final long NO_SESSION = 0;
 
     /**
-     * How long setup (thread start, PTT key-down, audio focus, AudioTrack build)
-     * may take before the carrier comes up. The max-on clock starts at
-     * {@link #markCarrierOn()}, so setup doesn't eat into the operator's tune
-     * time (issue #982); until then the session is bounded by max-on plus this
-     * grace, so a hung setup still can't keep a session alive.
+     * How long key-down may take: the CAT/RTS/DTR PTT write, the Bluetooth SCO
+     * teardown, pausing RX capture. Counted from {@link #markKeyed(long)} to
+     * {@link #markKeyDownDone(long)}. It normally takes well under a second; a
+     * key-down that outruns this (a write blocked on a dropped link) ends the
+     * session as {@link #STOP_ERROR} when it returns, instead of starting a
+     * carrier long after the operator's tap.
      */
-    public static final long SETUP_GRACE_MS = 2000;
+    public static final long KEY_DOWN_TIMEOUT_MS = 5000;
+
+    /**
+     * How long a keyed session may go without a carrier: audio focus, the
+     * AudioTrack build, the output leaving standby. Counted from
+     * {@link #markKeyDownDone(long)}, so a slow key-down doesn't use it up. The
+     * max-on clock only starts at {@link #markCarrierOn()}, and the carrier
+     * then gets its full max-on however long this took (issue #982: the carrier
+     * used to lose whatever setup took beyond 2 s, so a phone that is slow to
+     * bring the tone up got a tune of unpredictable length). A setup slower
+     * than this ends the session as {@link #STOP_NO_CARRIER}: the rig is keyed
+     * with nothing to transmit.
+     */
+    public static final long SETUP_TIMEOUT_MS = 5000;
 
     /** Millisecond clock; injected so tests drive time explicitly. */
     public interface Clock {
@@ -70,6 +89,8 @@ public final class TuneController {
     private long deadlineMs;
     private long maxOnMs;
     private boolean carrierOn = false;
+    // Key-down has returned for this session: deadlineMs is now the setup bound.
+    private boolean keyDownDone = false;
     private String stopReason = null;
     // Current session id; bumped by every successful start.
     private long session = NO_SESSION;
@@ -185,8 +206,11 @@ public final class TuneController {
     /**
      * Atomically claim a new tune session and return its id, or
      * {@link #NO_SESSION} when one is already active (double start is a no-op
-     * for the caller). Arms only the provisional setup deadline (max-on plus
-     * {@link #SETUP_GRACE_MS}); the max-on clock itself starts at
+     * for the caller). Arms only a backstop for a worker that never finishes
+     * keying: it may first wait {@link #KEYUP_TAIL_MAX_MS} for the previous
+     * worker to unkey, then has {@link #KEY_DOWN_TIMEOUT_MS} to key down. The
+     * key-down clock proper starts at {@link #markKeyed(long)}, the setup clock
+     * at {@link #markKeyDownDone(long)} and the max-on clock at
      * {@link #markCarrierOn()}.
      */
     public synchronized long tryStartSession(int maxOnSeconds) {
@@ -199,8 +223,9 @@ public final class TuneController {
         sessionStartMs = clock.nowMs();
         startedAtMs = sessionStartMs;
         maxOnMs = clampMaxOnSeconds(maxOnSeconds) * 1000L;
-        deadlineMs = sessionStartMs + maxOnMs + SETUP_GRACE_MS;
+        deadlineMs = sessionStartMs + KEYUP_TAIL_MAX_MS + KEY_DOWN_TIMEOUT_MS;
         carrierOn = false;
+        keyDownDone = false;
         stopReason = null;
         swrExemptionRevoked = false;
         active = true;
@@ -229,14 +254,12 @@ public final class TuneController {
     }
 
     /**
-     * The carrier is on the air: start the max-on clock from now. Returns the
-     * setup latency (ms since {@link #tryStart}) for logging, or -1 when nothing
-     * changed: no active session, or the carrier was already marked on (a second
-     * call never pushes the deadline out). If setup outran the provisional
-     * deadline, the session times out here instead of getting a fresh cap. The
-     * carrier deadline never moves past the provisional one, so a setup slower
-     * than {@link #SETUP_GRACE_MS} shortens the carrier rather than stretching
-     * the keyed session past max-on plus the grace.
+     * The carrier is on the air: start the max-on clock from now, for the full
+     * max-on. Returns the setup latency (ms since {@link #tryStart}) for
+     * logging, or -1 when nothing changed: no active session, or the carrier
+     * was already marked on (a second call never pushes the deadline out). If
+     * setup outran its bound, the session ends here (see
+     * {@link #SETUP_TIMEOUT_MS}) instead of getting a max-on on top of it.
      */
     public synchronized long markCarrierOn() {
         return markCarrierOn(session);
@@ -249,12 +272,12 @@ public final class TuneController {
         }
         long now = clock.nowMs();
         if (now >= deadlineMs) {
-            stopInternal(STOP_TIMEOUT);
+            stopInternal(setupStopReason());
             return -1;
         }
         carrierOn = true;
         startedAtMs = now;
-        deadlineMs = Math.min(now + maxOnMs, deadlineMs);
+        deadlineMs = now + maxOnMs;
         return now - sessionStartMs;
     }
 
@@ -273,10 +296,22 @@ public final class TuneController {
             return false;
         }
         if (clock.nowMs() >= deadlineMs) {
-            stopInternal(STOP_TIMEOUT);
+            // Before the carrier is up the deadline is a setup bound, and
+            // "timeout" would tell the operator the tune ran its full time.
+            stopInternal(carrierOn ? STOP_TIMEOUT : setupStopReason());
             return false;
         }
         return true;
+    }
+
+    /**
+     * Why a session that ran out of time before its carrier came up ended:
+     * keyed with no tone is {@link #STOP_NO_CARRIER} (look at the audio
+     * output); never finishing key-down is {@link #STOP_ERROR} (look at the
+     * rig link).
+     */
+    private String setupStopReason() {
+        return keyDownDone ? STOP_NO_CARRIER : STOP_ERROR;
     }
 
     /**
@@ -309,9 +344,48 @@ public final class TuneController {
         return active;
     }
 
-    /** The audio worker is about to key PTT for the tune carrier. */
+    /** {@link #markKeyed(long)} for the current session. */
     public synchronized void markKeyed() {
+        markKeyed(session);
+    }
+
+    /**
+     * The audio worker of session {@code id} is about to key PTT for the tune
+     * carrier. Starts that session's key-down clock: key-down must return
+     * within {@link #KEY_DOWN_TIMEOUT_MS} of this. Only ever tightens the
+     * deadline, and only for the current session; the key is counted for the
+     * SWR exemption either way (see {@link #markUnkeyed()}).
+     */
+    public synchronized void markKeyed(long id) {
         keyedWorkers++;
+        if (id == session && active && !carrierOn && !keyDownDone) {
+            deadlineMs = Math.min(deadlineMs, clock.nowMs() + KEY_DOWN_TIMEOUT_MS);
+        }
+    }
+
+    /**
+     * Key-down has returned for session {@code id}: PTT is asserted. Starts the
+     * setup clock, so the carrier has {@link #SETUP_TIMEOUT_MS} from now however
+     * long key-down blocked (a slow CAT link or SCO teardown must not eat the
+     * audio path's time). Returns true when that clock started. False, with the
+     * session ended as {@link #STOP_ERROR}, when key-down outran its own bound:
+     * the worker can't be interrupted while key-down blocks, so this is where
+     * an overrun is caught. Also false, changing nothing, for a session that
+     * isn't current or running, or on a second call (which must not push the
+     * deadline out).
+     */
+    public synchronized boolean markKeyDownDone(long id) {
+        if (id != session || !active || carrierOn || keyDownDone) {
+            return false;
+        }
+        long now = clock.nowMs();
+        if (now >= deadlineMs) {
+            stopInternal(STOP_ERROR);
+            return false;
+        }
+        keyDownDone = true;
+        deadlineMs = now + SETUP_TIMEOUT_MS;
+        return true;
     }
 
     /** The audio worker has released PTT for the tune carrier. */
@@ -375,15 +449,18 @@ public final class TuneController {
     }
 
     /**
-     * Milliseconds until the deadline; 0 when inactive or already past it.
-     * Before the carrier is on, never more than the full max-on: the setup
-     * grace is a safety bound, not tune time to show the operator.
+     * Milliseconds of carrier left; 0 when inactive or already past the
+     * deadline. Before the carrier is on this is the full max-on: setup is not
+     * tune time, and its bound is not something to count down for the operator.
      */
     public synchronized long remainingMs() {
         if (!active) {
             return 0;
         }
-        return Math.max(0, Math.min(maxOnMs, deadlineMs - clock.nowMs()));
+        if (!carrierOn) {
+            return maxOnMs;
+        }
+        return Math.max(0, deadlineMs - clock.nowMs());
     }
 
     /** Milliseconds since the carrier came on (or the session started); 0 when inactive. */

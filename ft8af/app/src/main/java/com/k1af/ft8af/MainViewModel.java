@@ -1952,12 +1952,17 @@ public class MainViewModel extends ViewModel {
             fileLog("tune: starting rig ATU (method=" + GeneralVariables.tuneMethod
                     + ", rig=" + baseRig.getName() + ")");
             baseRig.startAtuTune();
-            ToastMessage.show(getStringFromResource(R.string.tune_atu_started));
+            // A real toast (ToastMessage never shows in the Compose launcher):
+            // this is the only sign that the rig, not the Tune timeout, decides
+            // how long this tune runs (#982).
+            radio.ks3ckc.ft8af.TuneFeedbackKt.showTuneToast(
+                    getStringFromResource(R.string.tune_atu_started));
             return true;
         }
         if (action == TuneMethod.ACTION_UNAVAILABLE) {
             fileLog("tune: method=INTERNAL but no ATU-capable rig connected");
-            ToastMessage.show(getStringFromResource(R.string.tune_atu_unavailable));
+            radio.ks3ckc.ft8af.TuneFeedbackKt.showTuneToast(
+                    getStringFromResource(R.string.tune_atu_unavailable));
             return true;
         }
         return false;
