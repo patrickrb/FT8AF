@@ -574,6 +574,8 @@
     <string name="settings_show_volume_slider_desc">Display TX volume slider on main screen</string>
     <string name="settings_hunt_cq">Hunt + CQ</string>
     <string name="settings_hunt_cq_desc">Call CQ when Hunt is idle (no stations heard). When a CQ is detected, automatically stop CQ and answer it.</string>
+    <string name="settings_treat_73_as_cq">73 ve RR73\'ü CQ say</string>
+    <string name="settings_treat_73_as_cq_desc">Av ve takip edilen istasyonları otomatik çağırma, başkasına 73 veya RR73 gönderen istasyonları da bir sonraki CQ\'larını beklemeden çağırır.</string>
     <string name="tx_volume_decrease">Decrease TX volume</string>
     <string name="tx_volume_increase">Increase TX volume</string>
     <string name="tx_audio_dropped">TX sesi başarısız — bu döngüde sinyal gönderilmedi (USB ses hatası)</string>

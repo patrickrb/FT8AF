@@ -2897,6 +2897,9 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                 if (name.equalsIgnoreCase("huntCallsCQ")) {//Hunt+CQ hybrid
                     GeneralVariables.huntCallsCQ = result.equals("1");
                 }
+                if (name.equalsIgnoreCase("treat73AsCQ")) {//Auto-call stations signing 73/RR73
+                    GeneralVariables.treat73AsCQ = result.equals("1");
+                }
                 if (name.equalsIgnoreCase("autoCallFollow")) {//Auto-call followed stations
                     GeneralVariables.autoCallFollow = (result.equals("") || result.equals("1"));
                 }

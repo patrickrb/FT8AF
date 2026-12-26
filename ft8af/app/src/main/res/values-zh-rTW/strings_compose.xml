@@ -538,6 +538,8 @@
     <string name="settings_show_volume_slider_desc">Display TX volume slider on main screen</string>
     <string name="settings_hunt_cq">Hunt + CQ</string>
     <string name="settings_hunt_cq_desc">Call CQ when Hunt is idle (no stations heard). When a CQ is detected, automatically stop CQ and answer it.</string>
+    <string name="settings_treat_73_as_cq">將 73 和 RR73 視為 CQ</string>
+    <string name="settings_treat_73_as_cq_desc">獵取與自動呼叫追蹤電台時，也會呼叫正在向他台發送 73 或 RR73 的電台，無需等待其下一次 CQ。</string>
     <string name="tx_volume_decrease">Decrease TX volume</string>
     <string name="tx_volume_increase">Increase TX volume</string>
     <string name="tx_audio_dropped">發射音訊失敗 — 本週期未發出訊號（USB 音訊錯誤）</string>

@@ -581,6 +581,8 @@
     <string name="settings_show_volume_slider_desc">Display TX volume slider on main screen</string>
     <string name="settings_hunt_cq">Hunt + CQ</string>
     <string name="settings_hunt_cq_desc">Call CQ when Hunt is idle (no stations heard). When a CQ is detected, automatically stop CQ and answer it.</string>
+    <string name="settings_treat_73_as_cq">Anggap 73 dan RR73 sebagai CQ</string>
+    <string name="settings_treat_73_as_cq_desc">Hunt dan panggilan otomatis stasiun yang diikuti juga memanggil stasiun yang mengirim 73 atau RR73 ke stasiun lain, tanpa menunggu CQ berikutnya.</string>
     <string name="tx_volume_decrease">Decrease TX volume</string>
     <string name="tx_volume_increase">Increase TX volume</string>
     <string name="tx_audio_dropped">Audio TX gagal — tidak ada sinyal terkirim pada siklus ini (kesalahan audio USB)</string>
