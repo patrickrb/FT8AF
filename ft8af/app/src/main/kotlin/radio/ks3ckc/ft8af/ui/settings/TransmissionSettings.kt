@@ -150,6 +150,7 @@ fun TransmissionSettings(
     var autoClearTxMinFreq by remember { mutableIntStateOf(GeneralVariables.autoClearTxMinFreq) }
     var autoFollowCQ by remember { mutableStateOf(GeneralVariables.autoFollowCQ) }
     var huntCallsCQ by remember { mutableStateOf(GeneralVariables.huntCallsCQ) }
+    var treat73AsCQ by remember { mutableStateOf(GeneralVariables.treat73AsCQ) }
     var autoCallFollow by remember { mutableStateOf(GeneralVariables.autoCallFollow) }
     var earlyDecode by remember { mutableStateOf(GeneralVariables.earlyDecode) }
     var autoCQAfterQSO by remember { mutableStateOf(GeneralVariables.autoCQAfterQSO) }
@@ -746,6 +747,19 @@ fun TransmissionSettings(
                             GeneralVariables.huntCallsCQ = checked
                             mainViewModel.databaseOpr.writeConfig(
                                 "huntCallsCQ", if (checked) "1" else "0", null,
+                            )
+                        },
+                    )
+                    SectionDivider()
+                    SettingsRow(
+                        label = stringResource(R.string.settings_treat_73_as_cq),
+                        description = stringResource(R.string.settings_treat_73_as_cq_desc),
+                        toggle = treat73AsCQ,
+                        onToggleChange = { checked ->
+                            treat73AsCQ = checked
+                            GeneralVariables.treat73AsCQ = checked
+                            mainViewModel.databaseOpr.writeConfig(
+                                "treat73AsCQ", if (checked) "1" else "0", null,
                             )
                         },
                     )

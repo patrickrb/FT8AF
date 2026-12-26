@@ -1334,7 +1334,8 @@ public class MainViewModel extends ViewModel {
                     || GeneralVariables.checkIsMyCallsign(msg.getCallsignTo())
                     || GeneralVariables.callsignInFollow(msg.getCallsignFrom())
                     || (msg.getCallsignTo() != null && GeneralVariables.callsignInFollow(msg.getCallsignTo()))
-                    || (GeneralVariables.autoFollowCQ && msg.checkIsCQ())) {//is CQ and auto-follow CQ is enabled
+                    || (GeneralVariables.autoFollowCQ
+                    && FT8TransmitSignal.invitesAutoCall(msg, GeneralVariables.treat73AsCQ))) {//is CQ (or 73, if opted in) and auto-follow CQ is enabled
                 //check if the callsign has not been previously contacted
                 msg.isQSL_Callsign = GeneralVariables.checkQSLCallsign(msg.getCallsignFrom());
                 if (!GeneralVariables.checkIsExcludeCallsign(msg.callsignFrom)) {//only add to list if not in excluded callsign prefix list

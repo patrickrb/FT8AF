@@ -511,6 +511,8 @@
     <string name="settings_hunt_desc">Chama proativamente estações que estão chamando CQ. Igual ao botão HUNT na barra de TX. Desativado = chama CQ e trabalha apenas as estações que responderem.</string>
     <string name="settings_hunt_cq">Caça + CQ</string>
     <string name="settings_hunt_cq_desc">Chama CQ quando a Caça está ociosa (nenhuma estação ouvida). Quando um CQ é detectado, para automaticamente o CQ e responde.</string>
+    <string name="settings_treat_73_as_cq">Tratar 73 e RR73 como CQ</string>
+    <string name="settings_treat_73_as_cq_desc">A caça e a chamada automática de estações seguidas também chamam estações que enviam 73 ou RR73 a outra, sem esperar o próximo CQ delas.</string>
     <string name="settings_auto_call_followed">Chamar Seguidos Automaticamente</string>
     <string name="settings_auto_call_followed_desc">Continua chamando automaticamente os indicativos seguidos</string>
     <string name="settings_fast_turnaround">Resposta rápida</string>
