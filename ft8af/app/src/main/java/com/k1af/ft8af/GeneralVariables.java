@@ -623,6 +623,9 @@ public class GeneralVariables {
 
     public static boolean autoFollowCQ = false;//Auto-follow CQ
     public static boolean huntCallsCQ = false;//Hunt+CQ hybrid: call CQ when idle, answer CQs when heard
+    // Auto-call treats a station's 73/RR73 to someone else like a CQ (tail-ending).
+    // volatile: written from the Compose settings UI, read from the decode thread.
+    public static volatile boolean treat73AsCQ = false;
     // volatile: written from the Compose UI thread (DecodeScreen) and read from the
     // transmit/decode processing thread (FT8TransmitSignal), like zoneMapReady above.
     public static volatile boolean huntPotaOnly = false;//Mirror of the "CQ POTA" decode filter: Hunt only calls POTA CQs (issue #333)

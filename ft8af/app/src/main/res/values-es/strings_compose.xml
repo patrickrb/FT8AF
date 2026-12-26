@@ -546,6 +546,8 @@
     <string name="settings_show_volume_slider_desc">Display TX volume slider on main screen</string>
     <string name="settings_hunt_cq">Hunt + CQ</string>
     <string name="settings_hunt_cq_desc">Call CQ when Hunt is idle (no stations heard). When a CQ is detected, automatically stop CQ and answer it.</string>
+    <string name="settings_treat_73_as_cq">Tratar 73 y RR73 como CQ</string>
+    <string name="settings_treat_73_as_cq_desc">La caza y la llamada automática a estaciones seguidas también llaman a estaciones que envían 73 o RR73 a otra, sin esperar a su próximo CQ.</string>
     <string name="tx_volume_decrease">Decrease TX volume</string>
     <string name="tx_volume_increase">Increase TX volume</string>
     <string name="tx_audio_dropped">Falló el audio de TX — no se transmitió señal en este ciclo (error de audio USB)</string>

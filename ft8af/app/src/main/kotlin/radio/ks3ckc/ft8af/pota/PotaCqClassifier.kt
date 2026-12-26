@@ -35,8 +35,15 @@ object PotaCqClassifier {
 
     /** Convenience over an [Ft8Message], resolving the spot via [PotaSpotsRepository]. */
     @JvmStatic
-    fun isPotaCq(msg: Ft8Message): Boolean = isPotaCq(
-        isCq = msg.checkIsCQ(),
+    fun isPotaCq(msg: Ft8Message): Boolean = msg.checkIsCQ() && isPotaTarget(msg)
+
+    /**
+     * Whether a station Hunt may already call (a CQ, or a 73/RR73 with "Treat 73 as CQ" on)
+     * is a POTA activator. A sign-off carries no `POTA` modifier, so there it rests on the spot.
+     */
+    @JvmStatic
+    fun isPotaTarget(msg: Ft8Message): Boolean = isPotaCq(
+        isCq = true,
         modifier = msg.modifier,
         callsignTo = msg.callsignTo,
         isSpottedPota = PotaSpotsRepository.parkRefFor(msg.callsignFrom) != null,

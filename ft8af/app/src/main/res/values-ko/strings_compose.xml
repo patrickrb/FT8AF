@@ -581,6 +581,8 @@
     <string name="settings_show_volume_slider_desc">Display TX volume slider on main screen</string>
     <string name="settings_hunt_cq">Hunt + CQ</string>
     <string name="settings_hunt_cq_desc">Call CQ when Hunt is idle (no stations heard). When a CQ is detected, automatically stop CQ and answer it.</string>
+    <string name="settings_treat_73_as_cq">73 및 RR73을 CQ로 취급</string>
+    <string name="settings_treat_73_as_cq_desc">Hunt와 팔로우한 국 자동 호출이 다른 국에 73 또는 RR73을 보내는 국도 다음 CQ를 기다리지 않고 호출합니다.</string>
     <string name="tx_volume_decrease">Decrease TX volume</string>
     <string name="tx_volume_increase">Increase TX volume</string>
     <string name="tx_audio_dropped">TX 오디오 실패 — 이번 주기에 신호가 송신되지 않았습니다 (USB 오디오 오류)</string>

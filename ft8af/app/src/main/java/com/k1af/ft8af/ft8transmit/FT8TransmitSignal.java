@@ -45,7 +45,10 @@ import com.k1af.ft8af.timer.UtcTimer;
 import com.k1af.ft8af.ui.ToastMessage;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -1942,21 +1945,22 @@ public class FT8TransmitSignal {
         for (int i = messages.size() - 1; i >= 0; i--) {
             Ft8Message msg = messages.get(i);
             if (isExcludeMessage(msg)) continue;// check if this is an excluded message
+            // is CQing, or signing off with someone else when "Treat 73 as CQ" is on
+            if (!invitesAutoCall(msg, GeneralVariables.treat73AsCQ)) continue;
             // POTA-only Hunt ("CQ POTA" filter): never auto-call a non-POTA CQ (issue #333).
-            // Guard on the flag first so the spot/map lookup in isPotaCq() only runs when
+            // Guard on the flag first so the spot/map lookup in isPotaTarget() only runs when
             // the filter is active (this scan runs every decode cycle).
             if (GeneralVariables.huntPotaOnly
                     && huntFilterExcludes(GeneralVariables.huntPotaOnly,
-                    radio.ks3ckc.ft8af.pota.PotaCqClassifier.isPotaCq(msg))) continue;
+                    radio.ks3ckc.ft8af.pota.PotaCqClassifier.isPotaTarget(msg))) continue;
 
-            // is CQing, not already worked, not myself, and either Hunt mode is on
+            // not already worked, not myself, and either Hunt mode is on
             // (auto-answer any CQ) or this is a followed callsign we auto-call
-            if (msg.checkIsCQ()// is CQing
-                    && mayAutoCall(GeneralVariables.autoFollowCQ, GeneralVariables.autoCallFollow,
+            if (mayAutoCall(GeneralVariables.autoFollowCQ, GeneralVariables.autoCallFollow,
                     GeneralVariables.callsignInFollow(msg.getCallsignFrom()))// Hunt or followed callsign
                     // skip directional CQs aimed at a different DXCC/continent (opt-in)
                     && (!GeneralVariables.respectDirectionalCQ
-                    || GeneralVariables.directionalCQIsForMe(msg.callsignTo))
+                    || GeneralVariables.directionalCQIsForMe(cqTargetOf(msg)))
                     && !GeneralVariables.checkQSLCallsign(msg.getCallsignFrom())// not previously contacted successfully
                     && !GeneralVariables.checkIsMyCallsign(msg.callsignFrom)) {// not myself
                 eligible.add(msg);
@@ -1966,7 +1970,8 @@ public class FT8TransmitSignal {
         if (!eligible.isEmpty()) {
             Ft8Message msg = radio.ks3ckc.ft8af.hunt.HuntTargetSelector.pick(eligible, messages);
             if (msg != null) {
-                GeneralVariables.fileLog("QSO: auto-follow CQ from " + msg.getCallsignFrom()
+                GeneralVariables.fileLog("QSO: auto-follow " + (msg.checkIsCQ() ? "CQ" : "73")
+                        + " from " + msg.getCallsignFrom()
                         + " (Hunt=" + GeneralVariables.autoFollowCQ
                         + ", priority=" + GeneralVariables.huntPriority
                         + ", candidates=" + eligible.size() + ")");
@@ -2464,6 +2469,29 @@ public class FT8TransmitSignal {
     }
 
     /**
+     * Whether this decode invites an auto-call: a CQ always does, and with
+     * {@code treat73AsCQ} on so does a station sending 73 or RR73 to someone else — its
+     * QSO is ending, so it can be called right away instead of after its next CQ.
+     *
+     * <p>Only standard and nonstandard-call frames (i3 1, 2, 4) count as a sign-off: free
+     * text that happens to end in 73 has no reliable sender, and a DXpedition combo's
+     * "RR73" means the Fox is already working the next Hound. RRR is not a sign-off
+     * either; the sender still expects a 73. A 73 sent by or to us is the end of our own
+     * QSO, never a new target, and an unresolved hash gives us no callsign to call.
+     */
+    public static boolean invitesAutoCall(Ft8Message msg, boolean treat73AsCQ) {
+        if (msg.checkIsCQ()) return true;
+        if (!treat73AsCQ || msg.extraInfo == null) return false;
+        if (msg.i3 != 1 && msg.i3 != 2 && msg.i3 != 4) return false;
+        String extra = msg.extraInfo.trim();
+        if (!extra.equals("73") && !extra.equals("RR73")) return false;
+        String from = msg.getCallsignFrom();
+        return !from.isEmpty() && !from.contains("...")
+                && !GeneralVariables.checkIsMyCallsign(from)
+                && !GeneralVariables.checkIsMyCallsign(msg.getCallsignTo());
+    }
+
+    /**
      * Whether the POTA-only Hunt filter excludes this CQ. When the operator has the
      * "CQ POTA" decode filter active ({@code huntPotaOnly} mirrors it), Hunt must skip
      * any CQ that isn't a POTA CQ so it never auto-calls a general (non-POTA) station.
@@ -2494,16 +2522,16 @@ public class FT8TransmitSignal {
             if (ft8Message.band != GeneralVariables.band) {//ignore messages not on the same band
                 continue;
             }
-            // not CQ, ignore
-            if (!ft8Message.checkIsCQ()) {
+            // not CQ (nor a sign-off we treat as one), ignore
+            if (!invitesAutoCall(ft8Message, GeneralVariables.treat73AsCQ)) {
                 continue;
             }
             // POTA-only Hunt ("CQ POTA" filter): the give-up fallback must also skip
             // non-POTA CQs so it never re-targets a general station (issue #333).
-            // Guard on the flag first so isPotaCq()'s spot/map lookup only runs when active.
+            // Guard on the flag first so isPotaTarget()'s spot/map lookup only runs when active.
             if (GeneralVariables.huntPotaOnly
                     && huntFilterExcludes(GeneralVariables.huntPotaOnly,
-                    radio.ks3ckc.ft8af.pota.PotaCqClassifier.isPotaCq(ft8Message))) {
+                    radio.ks3ckc.ft8af.pota.PotaCqClassifier.isPotaTarget(ft8Message))) {
                 continue;
             }
             // With Hunt off but auto-call-follow on, only auto-call *followed* callsigns —
@@ -2739,6 +2767,7 @@ public class FT8TransmitSignal {
         long newestUtc = Long.MIN_VALUE;
         for (Ft8Message m : messages) {
             clearFrequencyFinder.record(m.freq_hz, m.utcTime, slotMillis);
+            if (m.checkIsCQ()) lastCqTargets.put(m.getCallsignFrom(), m.callsignTo);
             if (m.utcTime > newestUtc) {
                 newestUtc = m.utcTime;
             }
@@ -2757,6 +2786,25 @@ public class FT8TransmitSignal {
     /** Band or mode changed: the accumulated occupancy belongs to another band. */
     public void clearBandActivity() {
         clearFrequencyFinder.clear();
+        lastCqTargets.clear();
+    }
+
+    /** Last CQ heard from each station on this band, e.g. W9XYZ -> "CQ EU" (LRU-bounded). */
+    private final Map<String, String> lastCqTargets = Collections.synchronizedMap(
+            new LinkedHashMap<String, String>(16, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
+                    return size() > 1000;
+                }
+            });
+
+    /**
+     * Who the sender is calling: the CQ itself, or for a 73/RR73 the last CQ heard from
+     * that station, so signing off with a European doesn't turn its "CQ EU" into an open
+     * call. Null (answerable) when we never heard it CQ.
+     */
+    private String cqTargetOf(Ft8Message msg) {
+        return msg.checkIsCQ() ? msg.callsignTo : lastCqTargets.get(msg.getCallsignFrom());
     }
 
     /**
