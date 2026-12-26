@@ -166,7 +166,7 @@ object HuntTargetSelector {
                     distanceKmTo(myGrid, msg.maidenGrid)
                 } else null,
                 isActivator = priority == HuntPriority.POTA_FIRST &&
-                    (PotaCqClassifier.isPotaCq(msg) || msg.modifier == "SOTA"),
+                    (PotaCqClassifier.isPotaTarget(msg) || msg.modifier == "SOTA"),
                 isNewPark = parkRef != null && !GeneralVariables.checkQSLPark(parkRef),
                 isNewDxcc = msg.fromDxcc,
                 isNewGrid = priority == HuntPriority.NEW_GRID_FIRST &&

@@ -759,6 +759,8 @@
     <string name="settings_hunt_desc">Proactively call stations calling CQ. Same as the HUNT button on the TX bar. Off = run CQ and work only stations that answer you.</string>
     <string name="settings_hunt_cq">Hunt + CQ</string>
     <string name="settings_hunt_cq_desc">Call CQ when Hunt is idle (no stations heard). When a CQ is detected, automatically stop CQ and answer it.</string>
+    <string name="settings_treat_73_as_cq">Treat 73 and RR73 as CQ</string>
+    <string name="settings_treat_73_as_cq_desc">Hunt and followed-station auto-call also call stations sending 73 or RR73 to someone else, without waiting for their next CQ.</string>
     <string name="settings_auto_call_followed">Auto-call Followed</string>
     <string name="settings_auto_call_followed_desc">Continue calling followed callsigns automatically</string>
     <string name="settings_fast_turnaround">Fast turnaround</string>
