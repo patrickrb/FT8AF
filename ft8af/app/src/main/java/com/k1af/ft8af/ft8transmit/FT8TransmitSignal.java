@@ -45,7 +45,10 @@ import com.k1af.ft8af.timer.UtcTimer;
 import com.k1af.ft8af.ui.ToastMessage;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -1957,7 +1960,7 @@ public class FT8TransmitSignal {
                     GeneralVariables.callsignInFollow(msg.getCallsignFrom()))// Hunt or followed callsign
                     // skip directional CQs aimed at a different DXCC/continent (opt-in)
                     && (!GeneralVariables.respectDirectionalCQ
-                    || GeneralVariables.directionalCQIsForMe(msg.callsignTo))
+                    || GeneralVariables.directionalCQIsForMe(cqTargetOf(msg)))
                     && !GeneralVariables.checkQSLCallsign(msg.getCallsignFrom())// not previously contacted successfully
                     && !GeneralVariables.checkIsMyCallsign(msg.callsignFrom)) {// not myself
                 eligible.add(msg);
@@ -2764,6 +2767,7 @@ public class FT8TransmitSignal {
         long newestUtc = Long.MIN_VALUE;
         for (Ft8Message m : messages) {
             clearFrequencyFinder.record(m.freq_hz, m.utcTime, slotMillis);
+            if (m.checkIsCQ()) lastCqTargets.put(m.getCallsignFrom(), m.callsignTo);
             if (m.utcTime > newestUtc) {
                 newestUtc = m.utcTime;
             }
@@ -2782,6 +2786,25 @@ public class FT8TransmitSignal {
     /** Band or mode changed: the accumulated occupancy belongs to another band. */
     public void clearBandActivity() {
         clearFrequencyFinder.clear();
+        lastCqTargets.clear();
+    }
+
+    /** Last CQ heard from each station on this band, e.g. W9XYZ -> "CQ EU" (LRU-bounded). */
+    private final Map<String, String> lastCqTargets = Collections.synchronizedMap(
+            new LinkedHashMap<String, String>(16, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
+                    return size() > 1000;
+                }
+            });
+
+    /**
+     * Who the sender is calling: the CQ itself, or for a 73/RR73 the last CQ heard from
+     * that station, so signing off with a European doesn't turn its "CQ EU" into an open
+     * call. Null (answerable) when we never heard it CQ.
+     */
+    private String cqTargetOf(Ft8Message msg) {
+        return msg.checkIsCQ() ? msg.callsignTo : lastCqTargets.get(msg.getCallsignFrom());
     }
 
     /**

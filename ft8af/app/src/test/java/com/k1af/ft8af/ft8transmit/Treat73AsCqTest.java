@@ -52,6 +52,8 @@ public class Treat73AsCqTest {
         GeneralVariables.huntPotaOnly = false;
         GeneralVariables.synFrequency = false;
         GeneralVariables.treat73AsCQ = false;
+        GeneralVariables.respectDirectionalCQ = false;
+        GeneralVariables.myContinent = null;
         GeneralVariables.followCallsign.clear();
         GeneralVariables.QSL_Callsign_list.clear();
         GeneralVariables.qslRecordList.clear();
@@ -186,6 +188,35 @@ public class Treat73AsCqTest {
         GeneralVariables.huntPotaOnly = true;
         decode(msg("N2JFD", "W9XYZ", "RR73"));
         assertIdle();
+    }
+
+    /** W9XYZ is heard sending {@code cq}, then RR73 to someone else. */
+    private void hearCqThenSignOff(String cq) {
+        GeneralVariables.respectDirectionalCQ = true;
+        GeneralVariables.myContinent = "NA";
+        signal.recordBandActivity(new ArrayList<>(Arrays.asList(msg(cq, "W9XYZ", "EN37"))));
+        decode(msg("DL1ABC", "W9XYZ", "RR73"));
+    }
+
+    @Test
+    public void signOffAfterCqForAnotherContinent_isNotCalled() {
+        hearCqThenSignOff("CQ EU");
+        assertIdle();
+    }
+
+    @Test
+    public void signOffAfterLaterPlainCq_isCalled() {
+        hearCqThenSignOff("CQ EU");
+        hearCqThenSignOff("CQ");// the latest CQ wins
+        assertCalling("W9XYZ");
+    }
+
+    @Test
+    public void bandChange_forgetsDirectionalCq() {
+        hearCqThenSignOff("CQ EU");
+        signal.clearBandActivity();
+        decode(msg("DL1ABC", "W9XYZ", "RR73"));
+        assertCalling("W9XYZ");
     }
 
     @Test
