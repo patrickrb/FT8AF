@@ -61,6 +61,43 @@ public class TuneControllerTest {
     }
 
     @Test
+    public void hungWorker_isPastItsDeadlineThoughStillActive() {
+        FakeClock clock = new FakeClock();
+        TuneController c = new TuneController(clock);
+        assertThat(c.isWithinDeadline()).isFalse();
+        c.tryStart(60);
+        c.markCarrierOn();
+
+        clock.now += 59_999;
+        assertThat(c.isWithinDeadline()).isTrue();
+
+        // The worker is stuck in a blocking write: nobody polls shouldContinue().
+        clock.now += 1;
+        assertThat(c.isActive()).isTrue();
+        assertThat(c.isWithinDeadline()).isFalse();
+    }
+
+    @Test
+    public void workerHungInSetup_isPastItsDeadlineToo() {
+        FakeClock clock = new FakeClock();
+        TuneController c = new TuneController(clock);
+        c.tryStart(60);
+        c.markKeyed();
+
+        clock.now += TuneController.KEY_DOWN_TIMEOUT_MS;
+        assertThat(c.isActive()).isTrue();
+        assertThat(c.isWithinDeadline()).isFalse();
+    }
+
+    @Test
+    public void stoppedTune_isNotWithinItsDeadline() {
+        TuneController c = new TuneController(new FakeClock());
+        c.tryStart(60);
+        c.requestStop(TuneController.STOP_USER);
+        assertThat(c.isWithinDeadline()).isFalse();
+    }
+
+    @Test
     public void userStop_winsOverALaterTimeout() {
         FakeClock clock = new FakeClock();
         TuneController c = new TuneController(clock);

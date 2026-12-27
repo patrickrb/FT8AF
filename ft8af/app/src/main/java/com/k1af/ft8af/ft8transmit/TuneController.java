@@ -344,6 +344,16 @@ public final class TuneController {
         return active;
     }
 
+    /**
+     * Active and not past the current deadline. {@link #isActive()} only drops
+     * when the worker polls {@link #shouldContinue()}, so a worker stuck in a
+     * blocking audio write stays active, and keyed, for good. Whatever holds
+     * off a PTT safety net for a tune must ask this instead.
+     */
+    public synchronized boolean isWithinDeadline() {
+        return active && clock.nowMs() < deadlineMs;
+    }
+
     /** {@link #markKeyed(long)} for the current session. */
     public synchronized void markKeyed() {
         markKeyed(session);
