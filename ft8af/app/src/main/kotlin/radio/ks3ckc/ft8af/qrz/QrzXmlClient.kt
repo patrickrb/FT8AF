@@ -119,18 +119,17 @@ object QrzXmlClient {
         if (error != null) {
             lastError = error
             log("lookup($key) error: $error")
-            // Dump a snippet of the response for diagnosis (truncated to keep PII out).
-            log("lookup($key) response excerpt: ${redactSessionKey(xml).take(400).replace("\n", " ")}")
+            log("lookup($key) response: ${describeResponse(xml)}")
             // Don't cache error responses — let the user retry after fixing.
             return@withContext null
         }
 
         val image = parseTag(xml, "image")
         if (image.isNullOrEmpty()) {
-            // No <image> tag — log a snippet so we can see what QRZ returned
+            // No <image> tag — log what QRZ said about it
             // (this is the most common failure mode if the callsign has no
             // profile photo or our parser is missing the tag).
-            log("lookup($key) no image; response head: ${redactSessionKey(xml).take(600).replace("\n", " ")}")
+            log("lookup($key) no image; response: ${describeResponse(xml)}")
             // Don't cache — try again later in case the callsign uploads a photo.
             return@withContext null
         }
@@ -170,14 +169,16 @@ object QrzXmlClient {
         parseTag(xml, "SubExp")?.trim().equals("non-subscriber", ignoreCase = true)
 
     /**
-     * Blank the session key before a response goes to debug.log: operators post
-     * that file publicly, and the key gives access to their QRZ session.
+     * A response for debug.log: only the tags that say why a lookup failed.
+     * Never the raw XML, because operators post that file publicly and the
+     * response holds their session key and the looked-up station's name and
+     * address.
      */
     @VisibleForTesting
-    internal fun redactSessionKey(xml: String): String =
-        SESSION_KEY.replace(xml, "<Key>[redacted]</Key>")
-
-    private val SESSION_KEY = Regex("<Key>[^<]*</Key>", RegexOption.IGNORE_CASE)
+    internal fun describeResponse(xml: String): String =
+        listOf("call", "SubExp", "Message", "Error").joinToString(" ") { tag ->
+            "$tag=${parseTag(xml, tag)?.trim() ?: "-"}"
+        }
 
     private fun looksLikeInvalidSession(xml: String): Boolean {
         val err = parseTag(xml, "Error") ?: return false
