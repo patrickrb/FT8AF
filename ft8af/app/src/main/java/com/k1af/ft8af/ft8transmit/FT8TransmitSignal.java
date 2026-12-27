@@ -3363,6 +3363,11 @@ public class FT8TransmitSignal {
         return tuneController.isActive();
     }
 
+    /** See {@link TuneController#isWithinDeadline()}. */
+    public boolean isTuneWithinDeadline() {
+        return tuneController.isWithinDeadline();
+    }
+
     /**
      * Whether SWR readings should be attributed to the tune carrier. Wider than
      * {@link #isTuning()}: also covers the ramp-out/key-up tail and a short settle

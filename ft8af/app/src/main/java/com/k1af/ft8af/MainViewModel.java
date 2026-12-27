@@ -514,7 +514,11 @@ public class MainViewModel extends ViewModel {
             // about the same instant — a clock change mid-tick can't skew the comparison.
             long nowMs = System.currentTimeMillis();
             boolean connected = isRigConnected();
-            boolean transmitting = ft8TransmitSignal != null && ft8TransmitSignal.isTransmitting();
+            // A tune counts: a keyed rig may not answer frequency reads, and a
+            // long one would otherwise be declared dead mid-carrier.
+            boolean transmitting = ft8TransmitSignal != null
+                    && carrierLive(ft8TransmitSignal.isTransmitting(),
+                            ft8TransmitSignal.isTuneWithinDeadline());
             // A trip writes ERROR under the tracker's monitor, and BEFORE this tick's probe
             // goes out: a fast reply to that probe then always finds the trip applied and
             // heals it, instead of healing first and being overwritten by a late ERROR
@@ -708,8 +712,8 @@ public class MainViewModel extends ViewModel {
                 // route (~2s), but it only fires when the USB attach broadcast
                 // arrives; this bounds a stuck key at one slot even if the link
                 // recovered without one.
-                if (slotBoundaryMayUnkey(ft8TransmitSignal.isTransmitting(),
-                        ft8TransmitSignal.isTuning())) {
+                if (!carrierLive(ft8TransmitSignal.isTransmitting(),
+                        ft8TransmitSignal.isTuneWithinDeadline())) {
                     retryPendingUnkey();
                 }
                 mutableIsDecoding.postValue(true);
@@ -2568,17 +2572,22 @@ public class MainViewModel extends ViewModel {
     }
 
     /**
-     * Whether the slot-boundary backstop may settle an outstanding PTT-off.
+     * Whether we are meant to be holding the rig keyed right now: an FT8 over or
+     * a tune carrier. The slot-boundary PTT-off backstop and the CAT liveness
+     * watchdog both leave the rig alone while this is true.
      *
      * <p>{@link PttSafetyLatch} is armed for as long as the rig is keyed, not
-     * only after an unkey was lost, so "armed" during a live over or tune
-     * carrier is normal. A tune runs across slot boundaries: checking only for
-     * an FT8 over unkeyed the rig at the next boundary, 0-15 s into the tune,
-     * while the tone kept playing (issue #982). Both send their own PTT-off
-     * when they end, and a lost one is retried at the boundary after that.
+     * only after an unkey was lost, so the backstop has to ask this too. A tune
+     * runs across slot boundaries: checking only for an FT8 over unkeyed the rig
+     * at the next boundary, 0-15 s into the tune, while the tone kept playing
+     * (issue #982).
+     *
+     * @param tuneWithinDeadline not just "tuning": a tune whose worker hangs
+     *                           never unkeys itself, so past its deadline the
+     *                           backstop must be free to
      */
-    static boolean slotBoundaryMayUnkey(boolean transmitting, boolean tuning) {
-        return !transmitting && !tuning;
+    static boolean carrierLive(boolean transmitting, boolean tuneWithinDeadline) {
+        return transmitting || tuneWithinDeadline;
     }
 
     /**
