@@ -33,6 +33,73 @@ def script(platform, step_id):
     return textwrap.dedent(re.split(r"\n  \S", run, maxsplit=1)[0])
 
 
+# Every Play upload attempt in android.yml, in the order the job runs them.
+PLAY_ATTEMPTS = ("play_publish", "play_publish_retry", "play_publish_retry2", "play_publish_retry3")
+PLAY_GATE = "steps.tag.outputs.should_release == 'true' && steps.tag.outputs.play_track != ''"
+
+
+def android_step(marker):
+    """The text of the android.yml step that contains `marker`, up to the next step."""
+    return WORKFLOWS["android"].split(marker, 1)[1].split("\n      - name:", 1)[0]
+
+
+def step_condition(step):
+    return re.search(r"^        if: (.+)$", step, re.MULTILINE).group(1)
+
+
+def publisher_inputs(step):
+    inputs = {}
+    for line in step.split("        with:\n", 1)[1].splitlines():
+        match = re.match(r"          (\w+): (.+)$", line)
+        if match:
+            inputs[match.group(1)] = match.group(2)
+    return inputs
+
+
+def holds(expression, outcomes, tag):
+    """Evaluate a workflow `if:` / `${{ }}` expression over step outcomes.
+
+    Only the operators these steps use are understood (==, !=, &&, ||,
+    parentheses and quoted strings); anything else fails the test rather
+    than being guessed at. A step that did not run reads as 'skipped', as
+    it does on GitHub.
+    """
+    text = re.sub(r"steps\.tag\.outputs\.(\w+)", lambda m: repr(tag[m.group(1)]), expression)
+    text = re.sub(r"steps\.(\w+)\.outcome", lambda m: repr(outcomes.get(m.group(1), "skipped")), text)
+    text = text.replace("&&", " and ").replace("||", " or ")
+    if not re.fullmatch(r"(?:'[\w-]*'|==|!=|and|or|[()\s])+", text):
+        raise AssertionError(f"unsupported workflow expression: {expression}")
+    return eval(text, {"__builtins__": {}})  # noqa: S307 - whitelisted above
+
+
+def run_play_publish(flag_play_wants, transient_failures=(), track="internal"):
+    """Walk the publish steps the way the job would, against a model of Play.
+
+    Play accepts an attempt only when its changesNotSentForReview value is the
+    one it wants that day, and the attempt is not one of the (0-based)
+    `transient_failures`, e.g. an edit that expired mid-upload.
+    """
+    tag = {"should_release": "true", "play_track": track}
+    outcomes, ran = {}, []
+    for index, step_id in enumerate(PLAY_ATTEMPTS):
+        step = android_step(f"        id: {step_id}\n")
+        if not holds(step_condition(step), outcomes, tag):
+            continue
+        ran.append(step_id)
+        accepted = (publisher_inputs(step)["changesNotSentForReview"] == flag_play_wants
+                    and index not in transient_failures)
+        outcomes[step_id] = "success" if accepted else "failure"
+    summary = android_step("      - name: Release summary\n")
+    play_outcome = re.search(r"PLAY_OUTCOME: \$\{\{ (.+) \}\}", summary).group(1)
+    return {
+        "ran": ran,
+        "published": "success" in outcomes.values(),
+        "noted_unsent": holds(step_condition(android_step("      - name: Note the review-flag retry\n")), outcomes, tag),
+        "warned": holds(step_condition(android_step("      - name: Warn if Play publish failed\n")), outcomes, tag),
+        "summary": holds(play_outcome, outcomes, tag),
+    }
+
+
 class ReleasePolicyTest(unittest.TestCase):
     def run_script(self, platform, step_id, event, ref, tagged=True, **extra):
         with tempfile.TemporaryDirectory() as tmp:
@@ -129,15 +196,76 @@ class ReleasePolicyTest(unittest.TestCase):
         # safe selector output alone is insufficient if a publisher ignores it.
         android = WORKFLOWS["android"]
         self.assertIn("prerelease: ${{ steps.tag.outputs.is_prerelease == 'true' }}", android)
-        for step_id in ("play_publish", "play_publish_retry"):
+        for step_id in PLAY_ATTEMPTS:
             publisher = android.split(f"        id: {step_id}\n", 1)[1].split("\n      - name:", 1)[0]
             self.assertIn("if: steps.tag.outputs.should_release == 'true' && steps.tag.outputs.play_track != ''", publisher)
             self.assertIn("track: ${{ steps.tag.outputs.play_track }}", publisher)
             self.assertIn("releaseName: ${{ steps.tag.outputs.release_tag }}", publisher)
+        self.assertEqual(android.count("uses: r0adkll/upload-google-play@"), len(PLAY_ATTEMPTS),
+                         "a Play upload step is missing from PLAY_ATTEMPTS, so nothing here checks it")
         desktop = WORKFLOWS["desktop"].split("      - name: Build & publish release bundles\n", 1)[1].split("\n  coverage:", 1)[0]
         self.assertIn("needs.version.outputs.should_release == 'true'", desktop)
         self.assertIn("tagName: ${{ needs.version.outputs.release_tag }}", desktop)
         self.assertIn("prerelease: ${{ needs.version.outputs.is_prerelease == 'true' }}", desktop)
+
+    def test_play_attempts_alternate_the_review_flag_and_only_follow_failures(self):
+        steps = [android_step(f"        id: {step_id}\n") for step_id in PLAY_ATTEMPTS]
+        self.assertEqual([publisher_inputs(step)["changesNotSentForReview"] for step in steps],
+                         ["false", "true", "false", "true"])
+        for index, step in enumerate(steps):
+            with self.subTest(step=PLAY_ATTEMPTS[index]):
+                # A failed upload must never fail the job: the next attempt, the
+                # warning and the summary all still have to run.
+                self.assertIn("        continue-on-error: true\n", step)
+                earlier = "".join(f" && steps.{step_id}.outcome == 'failure'" for step_id in PLAY_ATTEMPTS[:index])
+                self.assertEqual(step_condition(step), PLAY_GATE + earlier)
+                # Same bundle, mapping, track, release name and notes each time.
+                inputs = publisher_inputs(step)
+                del inputs["changesNotSentForReview"]
+                first = publisher_inputs(steps[0])
+                del first["changesNotSentForReview"]
+                self.assertEqual(inputs, first)
+        # `conclusion` is 'success' for a continue-on-error step that failed;
+        # only `outcome` says what the upload did.
+        self.assertNotRegex(WORKFLOWS["android"], r"steps\.play_publish\w*\.conclusion")
+
+    def test_play_publish_goes_through_on_the_first_attempt_when_nothing_fails(self):
+        result = run_play_publish(flag_play_wants="false")
+        self.assertEqual(result["ran"], ["play_publish"])
+        self.assertEqual(result, dict(result, published=True, noted_unsent=False, warned=False, summary="success"))
+
+    def test_play_publish_survives_the_review_flag_flip(self):
+        result = run_play_publish(flag_play_wants="true")
+        self.assertEqual(result["ran"], ["play_publish", "play_publish_retry"])
+        # Landed with changesNotSentForReview=true: someone has to send it for review.
+        self.assertEqual(result, dict(result, published=True, noted_unsent=True, warned=False, summary="success"))
+
+    def test_one_transient_failure_does_not_lose_the_release(self):
+        # android-dev.1573: Play wanted `false`, and the only attempt carrying it
+        # died on an expired edit. One retry was not enough.
+        for flag in ("false", "true"):
+            for failed in range(len(PLAY_ATTEMPTS) - 1):
+                with self.subTest(flag_play_wants=flag, transient_failure_on_attempt=failed + 1):
+                    result = run_play_publish(flag_play_wants=flag, transient_failures=(failed,))
+                    self.assertTrue(result["published"])
+                    self.assertFalse(result["warned"])
+                    self.assertEqual(result["summary"], "success")
+                    self.assertEqual(result["noted_unsent"], flag == "true")
+        expired_edit = run_play_publish(flag_play_wants="false", transient_failures=(0,))
+        self.assertEqual(expired_edit["ran"], ["play_publish", "play_publish_retry", "play_publish_retry2"])
+
+    def test_a_publish_that_never_lands_warns_and_reports_failure(self):
+        for flag in ("false", "true"):
+            with self.subTest(flag_play_wants=flag):
+                result = run_play_publish(flag_play_wants=flag, transient_failures=range(len(PLAY_ATTEMPTS)))
+                self.assertEqual(result["ran"], list(PLAY_ATTEMPTS))
+                self.assertEqual(result, dict(result, published=False, noted_unsent=False, warned=True, summary="failure"))
+
+    def test_a_build_with_no_play_track_uploads_nothing_and_does_not_warn(self):
+        result = run_play_publish(flag_play_wants="false", track="")
+        self.assertEqual(result["ran"], [])
+        self.assertFalse(result["warned"])
+        self.assertFalse(result["noted_unsent"])
 
     def test_discord_branch_notifications_do_not_announce_production(self):
         workflow = (ROOT / ".github/workflows/discord-merge-notify.yml").read_text()
