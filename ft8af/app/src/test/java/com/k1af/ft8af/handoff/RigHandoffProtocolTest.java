@@ -25,18 +25,26 @@ public class RigHandoffProtocolTest {
         assertThat(RigHandoffProtocol.EXTRA_SENT_AT_MS)
                 .isEqualTo("radio.ks3ckc.rig.extra.SENT_AT_MS");
         assertThat(RigHandoffProtocol.FAMILY_PACKAGES).containsExactly(
-                "radio.ks3ckc.ft8af", "radio.ks3ckc.sstvaf",
-                "radio.ks3ckc.rttyaf", "radio.ks3ckc.jttyaf",
-                "radio.ks3ckc.cwaf").inOrder();
+                "radio.ks3ckc.ft8af",
+                "radio.ks3ckc.sstvaf",
+                "radio.ks3ckc.rttyaf",
+                "radio.ks3ckc.jttyaf",
+                "radio.ks3ckc.cwaf",
+                "radio.ks3ckc.potaaf",
+                "com.roadsontheair.rota").inOrder();
     }
 
     @Test
     public void siblingsOf_isEveryFamilyMemberButSelf() {
         assertThat(RigHandoffProtocol.siblingsOf(SELF)).containsExactly(
-                "radio.ks3ckc.ft8af", "radio.ks3ckc.rttyaf", "radio.ks3ckc.jttyaf",
-                "radio.ks3ckc.cwaf");
+                "radio.ks3ckc.ft8af",
+                "radio.ks3ckc.rttyaf",
+                "radio.ks3ckc.jttyaf",
+                "radio.ks3ckc.cwaf",
+                "radio.ks3ckc.potaaf",
+                "com.roadsontheair.rota");
         // An app outside the family still addresses the whole family.
-        assertThat(RigHandoffProtocol.siblingsOf("com.example.other")).hasSize(5);
+        assertThat(RigHandoffProtocol.siblingsOf("com.example.other")).hasSize(7);
     }
 
     @Test

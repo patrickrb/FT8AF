@@ -41,6 +41,8 @@
         <package android:name="radio.ks3ckc.rttyaf" />
         <package android:name="radio.ks3ckc.jttyaf" />
         <package android:name="radio.ks3ckc.cwaf" />
+        <package android:name="radio.ks3ckc.potaaf" />
+        <package android:name="com.roadsontheair.rota" />
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>

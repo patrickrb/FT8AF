@@ -12,7 +12,7 @@ import javax.xml.parsers.DocumentBuilderFactory
  *
  * Android 11+ hides other packages from an app and silently drops a broadcast addressed
  * to one it cannot see. So a sibling on [RigHandoffProtocol.FAMILY_PACKAGES] but missing
- * from `<queries>` would never hear FT8AF's takeover, nor FT8AF's answer to its own: the
+ * from `<queries>` would never hear FT8AF's takeover, nor FT8AF's answer to its own — the
  * handoff would fail with nothing in the log to say why.
  */
 class ManifestRigHandoffQueriesTest {
@@ -21,7 +21,7 @@ class ManifestRigHandoffQueriesTest {
 
     /** The packages named under the manifest's top-level `<queries>`. */
     private fun queriedPackages(): List<String> {
-        // Unit tests run with the module directory (ft8af/app) as the working directory.
+        // Unit tests run with the module directory as the working directory.
         val manifest = File("src/main/AndroidManifest.xml")
         check(manifest.isFile) { "manifest not found at ${manifest.absolutePath}" }
         val factory = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
