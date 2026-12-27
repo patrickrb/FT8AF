@@ -57,6 +57,39 @@ class QrzXmlClientTest {
         assertThat(server.requestCount).isEqualTo(2)
     }
 
+    private val nonSubscriberAuth =
+        "<QRZDatabase><Session><Key>SECRETKEY</Key>" +
+            "<SubExp>non-subscriber</SubExp></Session></QRZDatabase>"
+
+    @Test
+    fun testConnection_withoutXmlSubscription_saysSoInsteadOfOk() = runBlocking<Unit> {
+        server.enqueue(MockResponse().setBody(nonSubscriberAuth))
+
+        assertThat(QrzXmlClient.testConnection()).isEqualTo(QrzXmlClient.NO_SUBSCRIPTION)
+    }
+
+    @Test
+    fun testConnection_afterSubscribing_isOkAgain() = runBlocking<Unit> {
+        server.enqueue(MockResponse().setBody(nonSubscriberAuth))
+        server.enqueue(MockResponse().setBody(fixture("qrz/auth-ok.xml")))
+
+        QrzXmlClient.testConnection()
+
+        assertThat(QrzXmlClient.testConnection()).isEqualTo("OK")
+    }
+
+    @Test
+    fun describeResponse_keepsTheReasonAndNoPersonalData() {
+        val xml = "<QRZDatabase><Callsign><call>K1ABC</call><fname>Jane</fname>" +
+            "<addr1>1 Main St</addr1></Callsign><Session><Key>SECRETKEY</Key>" +
+            "<SubExp>non-subscriber</SubExp><Message>A subscription is required</Message>" +
+            "</Session></QRZDatabase>"
+
+        assertThat(QrzXmlClient.describeResponse(xml)).isEqualTo(
+            "call=K1ABC SubExp=non-subscriber Message=A subscription is required Error=-",
+        )
+    }
+
     @Test
     fun lookup_missingCredentials_returnsNullAndSetsLastError() = runBlocking<Unit> {
         GeneralVariables.qrzXmlUsername = ""

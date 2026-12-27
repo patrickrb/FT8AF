@@ -38,12 +38,19 @@ object QrzXmlClient {
     private const val AGENT = "ft8af-1.0"
     private const val CACHE_MAX = 200
 
+    /**
+     * [testConnection] result for a login that works but has no XML
+     * subscription: QRZ then leaves the photo out of every lookup.
+     */
+    const val NO_SUBSCRIPTION = "NO_SUBSCRIPTION"
+
     @VisibleForTesting
     @JvmField
     internal var baseUrl: String = DEFAULT_BASE_URL
 
     private val sessionMutex = Mutex()
     @Volatile private var sessionKey: String? = null
+    @Volatile private var nonSubscriber = false
 
     private val cache = LruCache<String, QrzLookup>(CACHE_MAX)
 
@@ -55,6 +62,7 @@ object QrzXmlClient {
     /**
      * Test the configured credentials. Returns a human-readable status
      * suitable for surfacing in the Settings UI: "OK" on success,
+     * [NO_SUBSCRIPTION] when the login works but can't return photos,
      * otherwise a short message like "Username/password incorrect".
      */
     suspend fun testConnection(): String = withContext(Dispatchers.IO) {
@@ -64,7 +72,11 @@ object QrzXmlClient {
 
         sessionMutex.withLock { sessionKey = null }
         val key = ensureSession(user, pass)
-        if (key != null) "OK" else (lastError ?: "Auth failed")
+        when {
+            key == null -> lastError ?: "Auth failed"
+            nonSubscriber -> NO_SUBSCRIPTION
+            else -> "OK"
+        }
     }
 
     /**
@@ -107,18 +119,17 @@ object QrzXmlClient {
         if (error != null) {
             lastError = error
             log("lookup($key) error: $error")
-            // Dump a snippet of the response for diagnosis (truncated to keep PII out).
-            log("lookup($key) response excerpt: ${xml.take(400).replace("\n", " ")}")
+            log("lookup($key) response: ${describeResponse(xml)}")
             // Don't cache error responses — let the user retry after fixing.
             return@withContext null
         }
 
         val image = parseTag(xml, "image")
         if (image.isNullOrEmpty()) {
-            // No <image> tag — log a snippet so we can see what QRZ returned
+            // No <image> tag — log what QRZ said about it
             // (this is the most common failure mode if the callsign has no
             // profile photo or our parser is missing the tag).
-            log("lookup($key) no image; response head: ${xml.take(600).replace("\n", " ")}")
+            log("lookup($key) no image; response: ${describeResponse(xml)}")
             // Don't cache — try again later in case the callsign uploads a photo.
             return@withContext null
         }
@@ -145,11 +156,29 @@ object QrzXmlClient {
             log("auth failed: $err")
             return null
         }
+        nonSubscriber = isNonSubscriber(xml)
         sessionMutex.withLock { sessionKey = key }
         lastError = null
         log("auth ok (session acquired)")
         return key
     }
+
+    /** QRZ puts the subscription's end date in `<SubExp>`, or "non-subscriber". */
+    @VisibleForTesting
+    internal fun isNonSubscriber(xml: String): Boolean =
+        parseTag(xml, "SubExp")?.trim().equals("non-subscriber", ignoreCase = true)
+
+    /**
+     * A response for debug.log: only the tags that say why a lookup failed.
+     * Never the raw XML, because operators post that file publicly and the
+     * response holds their session key and the looked-up station's name and
+     * address.
+     */
+    @VisibleForTesting
+    internal fun describeResponse(xml: String): String =
+        listOf("call", "SubExp", "Message", "Error").joinToString(" ") { tag ->
+            "$tag=${parseTag(xml, tag)?.trim() ?: "-"}"
+        }
 
     private fun looksLikeInvalidSession(xml: String): Boolean {
         val err = parseTag(xml, "Error") ?: return false
@@ -205,6 +234,7 @@ object QrzXmlClient {
     @VisibleForTesting
     internal fun resetForTests() {
         sessionKey = null
+        nonSubscriber = false
         cache.clear()
         lastError = null
         baseUrl = DEFAULT_BASE_URL
