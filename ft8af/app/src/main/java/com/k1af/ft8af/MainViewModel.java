@@ -708,7 +708,8 @@ public class MainViewModel extends ViewModel {
                 // route (~2s), but it only fires when the USB attach broadcast
                 // arrives; this bounds a stuck key at one slot even if the link
                 // recovered without one.
-                if (!ft8TransmitSignal.isTransmitting()) {
+                if (slotBoundaryMayUnkey(ft8TransmitSignal.isTransmitting(),
+                        ft8TransmitSignal.isTuning())) {
                     retryPendingUnkey();
                 }
                 mutableIsDecoding.postValue(true);
@@ -2564,6 +2565,20 @@ public class MainViewModel extends ViewModel {
         return usbInputVendorId != 0
                 && usbInputVendorId == usbOutputVendorId
                 && usbInputProductId == usbOutputProductId;
+    }
+
+    /**
+     * Whether the slot-boundary backstop may settle an outstanding PTT-off.
+     *
+     * <p>{@link PttSafetyLatch} is armed for as long as the rig is keyed, not
+     * only after an unkey was lost, so "armed" during a live over or tune
+     * carrier is normal. A tune runs across slot boundaries: checking only for
+     * an FT8 over unkeyed the rig at the next boundary, 0-15 s into the tune,
+     * while the tone kept playing (issue #982). Both send their own PTT-off
+     * when they end, and a lost one is retried at the boundary after that.
+     */
+    static boolean slotBoundaryMayUnkey(boolean transmitting, boolean tuning) {
+        return !transmitting && !tuning;
     }
 
     /**
