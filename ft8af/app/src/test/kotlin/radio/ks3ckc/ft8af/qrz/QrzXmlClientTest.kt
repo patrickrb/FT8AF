@@ -57,6 +57,35 @@ class QrzXmlClientTest {
         assertThat(server.requestCount).isEqualTo(2)
     }
 
+    private val nonSubscriberAuth =
+        "<QRZDatabase><Session><Key>SECRETKEY</Key>" +
+            "<SubExp>non-subscriber</SubExp></Session></QRZDatabase>"
+
+    @Test
+    fun testConnection_withoutXmlSubscription_saysSoInsteadOfOk() = runBlocking<Unit> {
+        server.enqueue(MockResponse().setBody(nonSubscriberAuth))
+
+        assertThat(QrzXmlClient.testConnection()).isEqualTo(QrzXmlClient.NO_SUBSCRIPTION)
+    }
+
+    @Test
+    fun testConnection_afterSubscribing_isOkAgain() = runBlocking<Unit> {
+        server.enqueue(MockResponse().setBody(nonSubscriberAuth))
+        server.enqueue(MockResponse().setBody(fixture("qrz/auth-ok.xml")))
+
+        QrzXmlClient.testConnection()
+
+        assertThat(QrzXmlClient.testConnection()).isEqualTo("OK")
+    }
+
+    @Test
+    fun redactSessionKey_removesTheKeyAndKeepsTheRest() {
+        val out = QrzXmlClient.redactSessionKey(nonSubscriberAuth)
+
+        assertThat(out).doesNotContain("SECRETKEY")
+        assertThat(out).contains("<SubExp>non-subscriber</SubExp>")
+    }
+
     @Test
     fun lookup_missingCredentials_returnsNullAndSetsLastError() = runBlocking<Unit> {
         GeneralVariables.qrzXmlUsername = ""

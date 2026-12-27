@@ -1479,7 +1479,12 @@ private fun QrzCredsDialog(
                 if (testResult != null) {
                     val ok = testResult == "OK"
                     Text(
-                        text = if (ok) stringResource(R.string.common_pass) else testResult!!,
+                        text = when (testResult) {
+                            "OK" -> stringResource(R.string.common_pass)
+                            radio.ks3ckc.ft8af.qrz.QrzXmlClient.NO_SUBSCRIPTION ->
+                                stringResource(R.string.settings_qrz_no_subscription)
+                            else -> testResult!!
+                        },
                         color = if (ok) StatusConfirmed else StatusBad,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 14.sp,
