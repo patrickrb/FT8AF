@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="web_log_title">パソコンでログを見る</string>
+    <string name="web_log_switch">ブラウザーでログを開く</string>
+    <string name="web_log_switch_desc">同じネットワークのパソコンから交信の表示、読み込み、ダウンロードができます。ここに表示されるコードの入力が必要です。</string>
+    <string name="web_log_address">アドレス</string>
+    <string name="web_log_code">コード</string>
+    <string name="web_log_no_network">先にスマートフォンを Wi-Fi に接続してください</string>
+    <string name="web_log_failed">開始できません。ほかのアプリが同じポートを使っている可能性があります。</string>
+    <string name="web_log_enter_code">FT8AF のログ設定に表示されているコードを入力してください。</string>
+    <string name="web_log_wrong_code">コードが違います。FT8AF のログ設定で確認してください。</string>
+    <string name="web_log_locked">コードの間違いが多すぎます。FT8AF のログ設定でスイッチをオフにしてからオンにすると、新しいコードが表示されます。</string>
+    <string name="web_log_open">ログを開く</string>
+</resources>

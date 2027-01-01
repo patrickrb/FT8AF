@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="web_log_title">Журнал на комп’ютері</string>
+    <string name="web_log_switch">Відкрити журнал у браузері</string>
+    <string name="web_log_switch_desc">Переглядайте, імпортуйте й завантажуйте зв’язки з комп’ютера в тій самій мережі. Там треба ввести код, показаний тут.</string>
+    <string name="web_log_address">Адреса</string>
+    <string name="web_log_code">Код</string>
+    <string name="web_log_no_network">Спершу під’єднайте телефон до Wi-Fi</string>
+    <string name="web_log_failed">Не вдалося запустити. Можливо, цей порт зайняла інша програма.</string>
+    <string name="web_log_enter_code">Введіть код, показаний у FT8AF в налаштуваннях журналу.</string>
+    <string name="web_log_wrong_code">Код неправильний. Перевірте його в налаштуваннях журналу FT8AF.</string>
+    <string name="web_log_locked">Забагато неправильних кодів. Вимкніть і ввімкніть перемикач у налаштуваннях журналу FT8AF, щоб отримати новий код.</string>
+    <string name="web_log_open">Відкрити журнал</string>
+</resources>

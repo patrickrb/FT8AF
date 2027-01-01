@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="web_log_title">Dziennik na komputerze</string>
+    <string name="web_log_switch">Otwórz dziennik w przeglądarce</string>
+    <string name="web_log_switch_desc">Przeglądaj, importuj i pobieraj łączności z komputera w tej samej sieci. Trzeba tam wpisać kod pokazany tutaj.</string>
+    <string name="web_log_address">Adres</string>
+    <string name="web_log_code">Kod</string>
+    <string name="web_log_no_network">Najpierw połącz telefon z Wi-Fi</string>
+    <string name="web_log_failed">Nie można uruchomić. Być może inna aplikacja używa tego samego portu.</string>
+    <string name="web_log_enter_code">Wpisz kod pokazany w FT8AF w ustawieniach dziennika.</string>
+    <string name="web_log_wrong_code">Kod jest nieprawidłowy. Sprawdź go w ustawieniach dziennika FT8AF.</string>
+    <string name="web_log_locked">Zbyt wiele błędnych kodów. Wyłącz i włącz przełącznik w ustawieniach dziennika FT8AF, aby otrzymać nowy kod.</string>
+    <string name="web_log_open">Otwórz dziennik</string>
+</resources>

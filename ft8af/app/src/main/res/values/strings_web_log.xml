@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="web_log_title">Log on your computer</string>
+    <string name="web_log_switch">Open the log in a browser</string>
+    <string name="web_log_switch_desc">See, import and download your contacts from a computer on the same network. It has to enter the code shown here.</string>
+    <string name="web_log_address">Address</string>
+    <string name="web_log_code" translatable="false">Code</string>
+    <string name="web_log_no_network">Connect the phone to Wi-Fi first</string>
+    <string name="web_log_failed">Could not start. Another app may be using the same port.</string>
+    <string name="web_log_enter_code">Enter the code shown in FT8AF, in the logging settings.</string>
+    <string name="web_log_wrong_code">That code is not right. Check it in the logging settings of FT8AF.</string>
+    <string name="web_log_locked">Too many wrong codes. Turn the switch in the logging settings of FT8AF off and on for a new code.</string>
+    <string name="web_log_open">Open the log</string>
+</resources>

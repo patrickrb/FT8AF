@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="web_log_title">Il log sul tuo computer</string>
+    <string name="web_log_switch">Apri il log in un browser</string>
+    <string name="web_log_switch_desc">Consulta, importa e scarica i tuoi collegamenti da un computer sulla stessa rete. Va inserito il codice mostrato qui.</string>
+    <string name="web_log_address">Indirizzo</string>
+    <string name="web_log_code">Codice</string>
+    <string name="web_log_no_network">Prima collega il telefono al Wi-Fi</string>
+    <string name="web_log_failed">Impossibile avviare. Forse un’altra app usa la stessa porta.</string>
+    <string name="web_log_enter_code">Inserisci il codice mostrato in FT8AF, nelle impostazioni del log.</string>
+    <string name="web_log_wrong_code">Il codice non è corretto. Controllalo nelle impostazioni del log di FT8AF.</string>
+    <string name="web_log_locked">Troppi codici errati. Disattiva e riattiva l’interruttore nelle impostazioni del log di FT8AF per avere un nuovo codice.</string>
+    <string name="web_log_open">Apri il log</string>
+</resources>

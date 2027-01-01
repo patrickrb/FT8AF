@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="web_log_title">Het log op je computer</string>
+    <string name="web_log_switch">Log openen in een browser</string>
+    <string name="web_log_switch_desc">Bekijk, importeer en download je verbindingen op een computer in hetzelfde netwerk. Daar moet de code worden ingevoerd die hier staat.</string>
+    <string name="web_log_address">Adres</string>
+    <string name="web_log_code">Code</string>
+    <string name="web_log_no_network">Verbind de telefoon eerst met wifi</string>
+    <string name="web_log_failed">Kan niet starten. Misschien gebruikt een andere app dezelfde poort.</string>
+    <string name="web_log_enter_code">Voer de code in die FT8AF toont bij de loginstellingen.</string>
+    <string name="web_log_wrong_code">Die code klopt niet. Kijk hem na bij de loginstellingen van FT8AF.</string>
+    <string name="web_log_locked">Te veel onjuiste codes. Zet de schakelaar bij de loginstellingen van FT8AF uit en weer aan voor een nieuwe code.</string>
+    <string name="web_log_open">Log openen</string>
+</resources>

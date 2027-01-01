@@ -19,8 +19,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -43,6 +45,7 @@ import com.k1af.ft8af.R
 import com.k1af.ft8af.log.ThirdPartyService
 import com.k1af.ft8af.log.WrlApi
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import radio.ks3ckc.ft8af.theme.*
@@ -50,6 +53,7 @@ import radio.ks3ckc.ft8af.ui.components.CredentialFieldRole
 import radio.ks3ckc.ft8af.ui.components.GlassCard
 import radio.ks3ckc.ft8af.ui.components.SettingsRow
 import radio.ks3ckc.ft8af.ui.components.autofill
+import radio.ks3ckc.ft8af.weblog.WebLog
 
 /**
  * Logging & awards settings: SWL logging, PSKReporter, QRZ.com logging + profile
@@ -344,6 +348,8 @@ fun LoggingSettings(
             }
         }
 
+        WebLogSection(mainViewModel)
+
         SettingsSection(title = "WSJT-X UDP") {
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column {
@@ -383,6 +389,56 @@ fun LoggingSettings(
                             radio.ks3ckc.ft8af.wsjtx.WsjtxUdpService.reload()
                         },
                     )
+                }
+            }
+        }
+    }
+}
+
+/** The switch for the web log and, while it runs, where to open it and the code it asks for. */
+@Composable
+private fun WebLogSection(mainViewModel: MainViewModel) {
+    var enabled by remember { mutableStateOf(GeneralVariables.enableWebLog) }
+    val state by mainViewModel.webLog.state.collectAsState()
+    // The phone may join or leave a network while this is open.
+    val address by produceState<String?>(null, enabled) {
+        while (enabled) {
+            value = withContext(Dispatchers.IO) { WebLog.address() }
+            delay(3_000)
+        }
+    }
+    SettingsSection(title = stringResource(R.string.web_log_title)) {
+        GlassCard(modifier = Modifier.fillMaxWidth()) {
+            Column {
+                SettingsRow(
+                    label = stringResource(R.string.web_log_switch),
+                    description = stringResource(R.string.web_log_switch_desc),
+                    toggle = enabled,
+                    onToggleChange = { checked ->
+                        enabled = checked
+                        GeneralVariables.enableWebLog = checked
+                        mainViewModel.databaseOpr.writeConfig("enableWebLog", if (checked) "1" else "0", null)
+                        mainViewModel.webLog.apply()
+                    },
+                )
+                when (val now = state) {
+                    WebLog.State.Off -> Unit
+                    WebLog.State.Failed -> {
+                        SectionDivider()
+                        SettingsRow(label = stringResource(R.string.web_log_failed))
+                    }
+                    is WebLog.State.On -> {
+                        SectionDivider()
+                        SettingsRow(
+                            label = stringResource(R.string.web_log_address),
+                            description = address ?: stringResource(R.string.web_log_no_network),
+                        )
+                        SectionDivider()
+                        SettingsRow(
+                            label = stringResource(R.string.web_log_code),
+                            value = now.code,
+                        )
+                    }
                 }
             }
         }
