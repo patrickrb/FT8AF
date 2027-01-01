@@ -392,7 +392,11 @@ class ComposeMainActivity : AppCompatActivity() {
     }
 
     private fun initData() {
-        if (mainViewModel.configIsLoaded) return
+        if (mainViewModel.configIsLoaded) {
+            // Closing the app stopped the web log, but the process and this view model lived on.
+            mainViewModel.webLog.apply()
+            return
+        }
 
         if (mainViewModel.operationBand == null) {
             mainViewModel.operationBand = OperationBand.getInstance(baseContext)

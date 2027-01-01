@@ -296,7 +296,9 @@ fun AdvancedSettings(
                             // most settings take effect without waiting for an app restart.
                             databaseOpr.getAllConfigParameter(object : OnAfterQueryConfig {
                                 override fun doOnBeforeQueryConfig(keyName: String?) {}
-                                override fun doOnAfterQueryConfig(keyName: String?, value: String?) {}
+                                override fun doOnAfterQueryConfig(keyName: String?, value: String?) {
+                                    mainViewModel.webLog.apply()
+                                }
                             })
                             Toast.makeText(
                                 context, R.string.settings_import_success, Toast.LENGTH_LONG,

@@ -60,7 +60,11 @@ class WebLog(private val viewModel: MainViewModel) {
 
         /** The address on the local network: Wi-Fi or a cable before anything else, never mobile data. */
         internal fun pickAddress(found: List<Pair<String, InetAddress>>): String? = found
-            .filter { (name, ip) -> ip is Inet4Address && ip.isSiteLocalAddress && !MOBILE.containsMatchIn(name) }
+            .filter { (name, ip) ->
+                ip is Inet4Address && !ip.isLoopbackAddress && !ip.isLinkLocalAddress &&
+                    // Campus and 44.x amateur radio networks hand out public addresses.
+                    (LOCAL.containsMatchIn(name) || (ip.isSiteLocalAddress && !MOBILE.containsMatchIn(name)))
+            }
             .minByOrNull { (name, _) -> if (LOCAL.containsMatchIn(name)) 0 else 1 }
             ?.second?.hostAddress
 
