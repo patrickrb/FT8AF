@@ -50,7 +50,11 @@ class WebLogSignIn(private val access: WebLogAccess) {
                 "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>FT8AF</title></head>" +
                 "<body><h1>FT8AF</h1><p>$text</p>$form</body></html>"
         return NanoHTTPD.newFixedLengthResponse(Response.Status.UNAUTHORIZED, "text/html; charset=utf-8", html)
-            .apply { addHeader("Cache-Control", "no-store") }
+            .apply {
+                addHeader("Cache-Control", "no-store")
+                // What was posted may be unread, and would be taken for the next request.
+                addHeader("Connection", "close")
+            }
     }
 
     private fun postedCode(session: NanoHTTPD.IHTTPSession): String? {

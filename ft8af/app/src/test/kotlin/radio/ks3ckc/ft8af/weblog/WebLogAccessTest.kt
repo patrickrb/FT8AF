@@ -3,6 +3,7 @@ package radio.ks3ckc.ft8af.weblog
 import android.database.MatrixCursor
 import com.google.common.truth.Truth.assertThat
 import com.k1af.ft8af.GeneralVariables
+import com.k1af.ft8af.html.HtmlContext
 import com.k1af.ft8af.html.LogHttpServer
 import org.junit.After
 import org.junit.Before
@@ -12,6 +13,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import java.net.HttpURLConnection
 import java.net.InetAddress
+import java.net.Socket
 import java.net.URL
 
 /** The web log over a real connection: no page is served without the code. */
@@ -98,10 +100,37 @@ class WebLogAccessTest {
         assertThat(answer.cookie).isNull()
     }
 
+    /** Otherwise the rest of an unread upload is answered as if it were the next request. */
+    @Test
+    fun aRefusedUpload_endsTheConnection() {
+        Socket("127.0.0.1", server.listeningPort).use { s ->
+            s.soTimeout = 5_000
+            val upload = "GET /config HTTP/1.1\r\n\r\n"
+            s.getOutputStream().write(
+                "POST /IMPORTLOGDATA HTTP/1.1\r\nHost: x\r\nContent-Length: ${upload.length}\r\n\r\n$upload".toByteArray(),
+            )
+            val answers = s.getInputStream().bufferedReader().readText()
+            assertThat(answers.split("HTTP/1.1 ").size - 1).isEqualTo(1)
+            assertThat(answers).contains("401")
+        }
+    }
+
+    @Test
+    fun textFromTheLog_cannotRunInTheBrowser() {
+        val stored = MatrixCursor(arrayOf("comment"))
+        stored.addRow(arrayOf("<img src=x onerror=alert(1)>"))
+        val page = HtmlContext.ListTableContext(stored, true)
+        assertThat(page).contains("&lt;img")
+        assertThat(page).doesNotContain("<img")
+    }
+
     @Test
     fun theSettingsPage_hidesEverySecret() {
         val secrets =
-            listOf("qrzApiKey", "qrzXmlPassword", "icomPassword", "cloudlogApiKey", "wrlApiKey", "cloudlogServerAddress")
+            listOf(
+                "qrzApiKey", "qrzXmlUsername", "qrzXmlPassword", "icomUserName", "icomPassword", "cloudlogApiKey",
+                "wrlApiKey", "cloudlogServerAddress",
+            )
         val stored = MatrixCursor(arrayOf("KeyName", "Value"))
         secrets.forEach { stored.addRow(arrayOf(it, "hunter2")) }
         stored.addRow(arrayOf("callsign", "K1AF"))
@@ -126,6 +155,9 @@ class WebLogAccessTest {
         fun ip(text: String) = InetAddress.getByName(text)
         assertThat(WebLog.pickAddress(listOf("rmnet0" to ip("10.1.2.3"), "wlan0" to ip("192.168.1.20")))).isEqualTo("192.168.1.20")
         assertThat(WebLog.pickAddress(listOf("rmnet0" to ip("10.1.2.3")))).isNull()
+        assertThat(WebLog.pickAddress(listOf("rmnet0" to ip("10.1.2.3"), "wlan0" to ip("44.12.3.4")))).isEqualTo("44.12.3.4")
+        assertThat(WebLog.pickAddress(listOf("wlan0" to ip("169.254.3.4")))).isNull()
+        assertThat(WebLog.pickAddress(listOf("other0" to ip("44.12.3.4")))).isNull()
         assertThat(WebLog.pickAddress(emptyList())).isNull()
     }
 }

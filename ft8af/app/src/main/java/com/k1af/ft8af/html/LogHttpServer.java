@@ -39,6 +39,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import fi.iki.elonen.NanoHTTPD;
+import radio.ks3ckc.ft8af.ui.settings.SettingsBackup;
 import radio.ks3ckc.ft8af.weblog.WebLogSignIn;
 
 @SuppressWarnings("ConstantConditions")
@@ -466,11 +467,12 @@ public class LogHttpServer extends NanoHTTPD {
 
 
     /**
-     * Whether a setting holds a password, a key or (in the address of a log server)
+     * Whether a setting holds a login name, a password, a key or (in the address of a log server)
      * possibly both. Those never leave the phone, not even for a signed-in browser.
      */
     static boolean isSecretSetting(String name) {
         if (name == null) return true;
+        if (SettingsBackup.INSTANCE.getSENSITIVE_KEYS().contains(name)) return true;
         String n = name.toLowerCase(Locale.ROOT);
         return n.contains("password") || n.endsWith("key") || n.contains("token")
                 || n.contains("secret") || n.equals("cloudlogserveraddress");
