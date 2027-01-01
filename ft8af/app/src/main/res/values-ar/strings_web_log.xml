@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="web_log_title">السجل على حاسوبك</string>
+    <string name="web_log_switch">فتح السجل في متصفح</string>
+    <string name="web_log_switch_desc">اعرض اتصالاتك واستوردها ونزّلها من حاسوب على الشبكة نفسها. يجب إدخال الرمز الظاهر هنا.</string>
+    <string name="web_log_address">العنوان</string>
+    <string name="web_log_code">الرمز</string>
+    <string name="web_log_no_network">صِل الهاتف بشبكة Wi-Fi أولاً</string>
+    <string name="web_log_failed">تعذّر البدء. ربما يستخدم تطبيق آخر المنفذ نفسه.</string>
+    <string name="web_log_enter_code">أدخل الرمز الظاهر في FT8AF ضمن إعدادات التسجيل.</string>
+    <string name="web_log_wrong_code">الرمز غير صحيح. تحقق منه في إعدادات التسجيل في FT8AF.</string>
+    <string name="web_log_locked">رموز خاطئة كثيرة. أوقف المفتاح في إعدادات التسجيل في FT8AF ثم شغّله للحصول على رمز جديد.</string>
+    <string name="web_log_open">فتح السجل</string>
+</resources>

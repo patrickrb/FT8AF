@@ -46,6 +46,7 @@ public class GeneralVariables {
     public static boolean enableWRL = false;//Whether World Radio League auto-sync is enabled (issue #800)
     public static boolean enablePskReporter = true;//Whether PSKReporter spot upload is enabled
     public static boolean enableAdifExport = true;//Append each logged QSO to a running ft8af_log.adi (real-time ADIF mirror for backup + desktop-logger import)
+    public static boolean enableWebLog = false;//Whether the log is served as a web page on the local network
     // WSJT-X UDP interface (issue: interop with GridTracker/JTAlert/N1MM/Log4OM).
     // Off by default; persisted as config keys udp_enabled/udp_host/udp_port/udp_accept_requests.
     public static boolean udpEnabled = false;//Whether the WSJT-X UDP broadcast is enabled

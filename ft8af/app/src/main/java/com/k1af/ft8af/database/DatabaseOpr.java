@@ -3188,6 +3188,9 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                 if (name.equalsIgnoreCase("enableAdifExport")) {//Running ft8af_log.adi export
                     GeneralVariables.enableAdifExport = result.equals("1");
                 }
+                if (name.equalsIgnoreCase("enableWebLog")) {
+                    GeneralVariables.enableWebLog = "1".equals(result);
+                }
                 // WSJT-X UDP interface
                 if (name.equalsIgnoreCase("udp_enabled")) {
                     GeneralVariables.udpEnabled = result.equals("1");
