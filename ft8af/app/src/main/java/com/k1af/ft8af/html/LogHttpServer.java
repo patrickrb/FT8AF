@@ -10,6 +10,7 @@ import static com.k1af.ft8af.html.HtmlContext.HTML_STRING;
 
 import android.annotation.SuppressLint;
 import android.database.Cursor;
+import android.database.MatrixCursor;
 import android.util.Log;
 
 import com.k1af.ft8af.Ft8Message;
@@ -34,10 +35,13 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
 import fi.iki.elonen.NanoHTTPD;
+import radio.ks3ckc.ft8af.ui.settings.SettingsBackup;
+import radio.ks3ckc.ft8af.weblog.WebLogSignIn;
 
 @SuppressWarnings("ConstantConditions")
 public class LogHttpServer extends NanoHTTPD {
@@ -48,9 +52,12 @@ public class LogHttpServer extends NanoHTTPD {
     private final ImportTaskList importTaskList = new ImportTaskList();//log import task list
 
 
-    public LogHttpServer(MainViewModel viewModel, int port) {
+    private final WebLogSignIn signIn;
+
+    public LogHttpServer(MainViewModel viewModel, int port, WebLogSignIn signIn) {
         super(port);
         this.mainViewModel = viewModel;
+        this.signIn = signIn;
 
     }
 
@@ -219,6 +226,10 @@ public class LogHttpServer extends NanoHTTPD {
 
     @Override
     public Response serve(IHTTPSession session) {
+        // Before anything else: everyone on the same network can reach this port.
+        Response refused = signIn.gate(session);
+        if (refused != null) return refused;
+
         String[] uriList = session.getUri().split("/");
         String uri = "";
         String msg;
@@ -465,14 +476,39 @@ public class LogHttpServer extends NanoHTTPD {
 
 
     /**
+     * Whether a setting holds a login name, a password, a key or (in the address of a log server)
+     * possibly both. Those never leave the phone, not even for a signed-in browser.
+     */
+    static boolean isSecretSetting(String name) {
+        if (name == null) return true;
+        if (SettingsBackup.INSTANCE.getSENSITIVE_KEYS().contains(name)) return true;
+        String n = name.toLowerCase(Locale.ROOT);
+        return n.contains("password") || n.endsWith("key") || n.contains("token")
+                || n.contains("secret") || n.equals("cloudlogserveraddress");
+    }
+
+    /** The settings table with the value of every secret replaced. */
+    public static Cursor withoutSecrets(Cursor settings) {
+        MatrixCursor safe = new MatrixCursor(new String[]{"KeyName", "Value"});
+        while (settings.moveToNext()) {
+            String name = settings.getString(0);
+            String value = settings.getString(1);
+            boolean hide = isSecretSetting(name) && value != null && !value.isEmpty();
+            safe.addRow(new Object[]{name, hide ? "******" : value});
+        }
+        return safe;
+    }
+
+    /**
      * Get configuration information
      *
      * @return config table content
      */
     private String getConfig() {
-        Cursor cursor = mainViewModel.databaseOpr.getDb()
-                .rawQuery("select KeyName,Value from config", null);
-        return HtmlContext.ListTableContext(cursor, true, 4, false);
+        try (Cursor cursor = mainViewModel.databaseOpr.getDb()
+                .rawQuery("select KeyName,Value from config", null)) {
+            return HtmlContext.ListTableContext(withoutSecrets(cursor), true, 4, false);
+        }
     }
 
     /**

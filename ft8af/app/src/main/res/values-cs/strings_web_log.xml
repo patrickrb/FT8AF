@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="web_log_title">Deník v počítači</string>
+    <string name="web_log_switch">Otevřít deník v prohlížeči</string>
+    <string name="web_log_switch_desc">Prohlížejte, importujte a stahujte spojení z počítače ve stejné síti. Musí se zadat kód zobrazený zde.</string>
+    <string name="web_log_address">Adresa</string>
+    <string name="web_log_code">Kód</string>
+    <string name="web_log_no_network">Nejdřív připojte telefon k Wi-Fi</string>
+    <string name="web_log_failed">Nelze spustit. Stejný port možná používá jiná aplikace.</string>
+    <string name="web_log_enter_code">Zadejte kód zobrazený v FT8AF v nastavení logování.</string>
+    <string name="web_log_wrong_code">Kód není správný. Zkontrolujte ho v nastavení logování v FT8AF.</string>
+    <string name="web_log_locked">Příliš mnoho chybných kódů. Vypněte a zapněte přepínač v nastavení logování v FT8AF a získáte nový kód.</string>
+    <string name="web_log_open">Otevřít deník</string>
+</resources>

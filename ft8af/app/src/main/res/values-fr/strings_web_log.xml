@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="web_log_title">Le journal sur votre ordinateur</string>
+    <string name="web_log_switch">Ouvrir le journal dans un navigateur</string>
+    <string name="web_log_switch_desc">Consultez, importez et téléchargez vos contacts depuis un ordinateur du même réseau. Il faut saisir le code affiché ici.</string>
+    <string name="web_log_address">Adresse</string>
+    <string name="web_log_code">Code</string>
+    <string name="web_log_no_network">Connectez d’abord le téléphone au Wi-Fi</string>
+    <string name="web_log_failed">Démarrage impossible. Une autre application utilise peut-être le même port.</string>
+    <string name="web_log_enter_code">Saisissez le code affiché dans FT8AF, dans les réglages du journal.</string>
+    <string name="web_log_wrong_code">Ce code est incorrect. Vérifiez-le dans les réglages du journal de FT8AF.</string>
+    <string name="web_log_locked">Trop de codes incorrects. Désactivez puis réactivez l’interrupteur dans les réglages du journal de FT8AF pour obtenir un nouveau code.</string>
+    <string name="web_log_open">Ouvrir le journal</string>
+</resources>

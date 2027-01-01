@@ -84,7 +84,6 @@ import com.k1af.ft8af.ft8transmit.MeterProtectionController;
 import com.k1af.ft8af.ft8transmit.OnDoTransmitted;
 import com.k1af.ft8af.ft8transmit.OnTransmitSuccess;
 import com.k1af.ft8af.ft8transmit.TuneMethod;
-import com.k1af.ft8af.html.LogHttpServer;
 import com.k1af.ft8af.icom.WifiRig;
 import com.k1af.ft8af.log.AdifFormat;
 import com.k1af.ft8af.log.AdifLogFile;
@@ -147,7 +146,6 @@ import radio.ks3ckc.ft8af.wsjtx.WsjtxCodec;
 import radio.ks3ckc.ft8af.wsjtx.WsjtxUdpService;
 
 import java.io.File;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Objects;
 import java.util.Timer;
@@ -565,8 +563,8 @@ public class MainViewModel extends ViewModel {
     //public ArrayList<String> followCallsign = new ArrayList<>();
 
 
-    //log management HTTP SERVER
-    private final LogHttpServer httpServer;
+    /** The log as a web page on the local network. Off until switched on in the settings. */
+    public final radio.ks3ckc.ft8af.weblog.WebLog webLog;
 
     /**
      * Get the MainViewModel instance, ensuring a unique instance exists throughout the entire app lifecycle.
@@ -1292,13 +1290,8 @@ public class MainViewModel extends ViewModel {
         //bring up the WSJT-X UDP interface (status provider + inbound request handlers)
         setupWsjtxUdp();
 
-        //open HTTP SERVER
-        httpServer = new LogHttpServer(this, LogHttpServer.DEFAULT_PORT);
-        try {
-            httpServer.start();
-        } catch (IOException e) {
-            Log.e(TAG, "http server error:" + e.getMessage());
-        }
+        // Started by ComposeMainActivity once the settings are loaded, if it is switched on.
+        webLog = new radio.ks3ckc.ft8af.weblog.WebLog(this);
     }
 
     public void setTransmitIsFreeText(boolean isFreeText) {
@@ -3461,6 +3454,7 @@ public class MainViewModel extends ViewModel {
         scoLink.shutdown();
         PskReporterSender.INSTANCE.stop();
         WsjtxUdpService.INSTANCE.stop();
+        webLog.stop();
         getQTHThreadPool.shutdown();
         sendWaveDataThreadPool.shutdown();
     }

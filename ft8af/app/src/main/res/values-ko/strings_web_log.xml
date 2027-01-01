@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="web_log_title">컴퓨터에서 로그 보기</string>
+    <string name="web_log_switch">브라우저에서 로그 열기</string>
+    <string name="web_log_switch_desc">같은 네트워크의 컴퓨터에서 교신을 보고, 가져오고, 내려받습니다. 여기에 표시된 코드를 입력해야 합니다.</string>
+    <string name="web_log_address">주소</string>
+    <string name="web_log_code">코드</string>
+    <string name="web_log_no_network">먼저 휴대전화를 Wi-Fi에 연결하세요</string>
+    <string name="web_log_failed">시작할 수 없습니다. 다른 앱이 같은 포트를 사용 중일 수 있습니다.</string>
+    <string name="web_log_enter_code">FT8AF의 로깅 설정에 표시된 코드를 입력하세요.</string>
+    <string name="web_log_wrong_code">코드가 맞지 않습니다. FT8AF의 로깅 설정에서 확인하세요.</string>
+    <string name="web_log_locked">잘못된 코드를 너무 많이 입력했습니다. FT8AF의 로깅 설정에서 스위치를 껐다 켜면 새 코드가 나옵니다.</string>
+    <string name="web_log_open">로그 열기</string>
+</resources>
