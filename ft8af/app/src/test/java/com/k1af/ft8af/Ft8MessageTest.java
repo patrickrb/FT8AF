@@ -331,6 +331,21 @@ public class Ft8MessageTest {
     }
 
     @Test
+    public void isJunkDecode_nonStandardCqFromAHashedCall_isJunk() {
+        for (String sender : new String[]{"<...>", "<K1ABC>"}) {
+            Ft8Message msg = new Ft8Message("CQ", sender, "");
+            msg.i3 = 4;
+            assertThat(msg.isJunkDecode()).isTrue();
+        }
+        Ft8Message cq = new Ft8Message("CQ", "PJ4/K1ABC", "");
+        cq.i3 = 4;
+        assertThat(cq.isJunkDecode()).isFalse();
+        Ft8Message reply = new Ft8Message("PJ4/K1ABC", "<...>", "RR73");
+        reply.i3 = 4; // an answer may hash its sender
+        assertThat(reply.isJunkDecode()).isFalse();
+    }
+
+    @Test
     public void isJunkDecode_freeTextAndTelemetry_neverJunk() {
         // i3=0,n3=0 (free text) and i3=0,n3=5 (telemetry) legitimately carry
         // non-callsign text in the callsign fields, so they are exempt even when

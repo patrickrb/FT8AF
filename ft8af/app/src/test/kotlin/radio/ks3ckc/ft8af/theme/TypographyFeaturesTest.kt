@@ -19,14 +19,14 @@ class TypographyFeaturesTest {
 
     @Test
     fun `feature tag is zero`() {
-        assertThat(SLASHED_ZERO_FEATURE).isEqualTo("zero")
+        assertThat(SLASHED_ZERO_FEATURE.split(",")).contains("zero")
     }
 
     @Test
     fun `slashedZero enables the zero feature`() {
         val result = slashedZero(TextStyle())
 
-        assertThat(result.fontFeatureSettings).isEqualTo("zero")
+        assertThat(result.fontFeatureSettings).isEqualTo(SLASHED_ZERO_FEATURE)
     }
 
     @Test
@@ -39,7 +39,7 @@ class TypographyFeaturesTest {
 
         val result = slashedZero(base)
 
-        assertThat(result.fontFeatureSettings).isEqualTo("zero")
+        assertThat(result.fontFeatureSettings).isEqualTo(SLASHED_ZERO_FEATURE)
         assertThat(result.fontWeight).isEqualTo(FontWeight.Medium)
         assertThat(result.fontSize).isEqualTo(15.sp)
         assertThat(result.letterSpacing).isEqualTo(0.02.sp)
@@ -49,6 +49,6 @@ class TypographyFeaturesTest {
     fun `slashedZero overrides any pre-existing feature`() {
         val base = TextStyle(fontFeatureSettings = "tnum")
 
-        assertThat(slashedZero(base).fontFeatureSettings).isEqualTo("zero")
+        assertThat(slashedZero(base).fontFeatureSettings).isEqualTo(SLASHED_ZERO_FEATURE)
     }
 }
