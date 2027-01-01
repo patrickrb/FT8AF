@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="web_log_title">在電腦上查看日誌</string>
+    <string name="web_log_switch">在瀏覽器中開啟日誌</string>
+    <string name="web_log_switch_desc">在同一網路的電腦上查看、匯入和下載通聯紀錄。需要輸入此處顯示的代碼。</string>
+    <string name="web_log_address">位址</string>
+    <string name="web_log_code">代碼</string>
+    <string name="web_log_no_network">請先將手機連上 Wi-Fi</string>
+    <string name="web_log_failed">無法啟動。可能有其他應用程式正在使用相同的連接埠。</string>
+    <string name="web_log_enter_code">請輸入 FT8AF 日誌設定中顯示的代碼。</string>
+    <string name="web_log_wrong_code">代碼不正確。請在 FT8AF 的日誌設定中核對。</string>
+    <string name="web_log_locked">錯誤次數過多。請在 FT8AF 的日誌設定中將開關關閉再開啟，以取得新代碼。</string>
+    <string name="web_log_open">開啟日誌</string>
+</resources>

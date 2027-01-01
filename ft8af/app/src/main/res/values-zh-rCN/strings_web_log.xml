@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="web_log_title">在电脑上查看日志</string>
+    <string name="web_log_switch">在浏览器中打开日志</string>
+    <string name="web_log_switch_desc">在同一网络的电脑上查看、导入和下载通联记录。需要输入此处显示的代码。</string>
+    <string name="web_log_address">地址</string>
+    <string name="web_log_code">代码</string>
+    <string name="web_log_no_network">请先将手机连接到 Wi-Fi</string>
+    <string name="web_log_failed">无法启动。可能有其他应用正在使用同一端口。</string>
+    <string name="web_log_enter_code">请输入 FT8AF 日志设置中显示的代码。</string>
+    <string name="web_log_wrong_code">代码不正确。请在 FT8AF 的日志设置中核对。</string>
+    <string name="web_log_locked">错误次数过多。请在 FT8AF 的日志设置中将开关关闭再打开，以获取新代码。</string>
+    <string name="web_log_open">打开日志</string>
+</resources>

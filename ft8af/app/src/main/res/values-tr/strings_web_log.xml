@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="web_log_title">Günlük bilgisayarınızda</string>
+    <string name="web_log_switch">Günlüğü tarayıcıda aç</string>
+    <string name="web_log_switch_desc">Aynı ağdaki bir bilgisayardan görüşmelerinizi görün, içe aktarın ve indirin. Orada burada görünen kod girilmelidir.</string>
+    <string name="web_log_address">Adres</string>
+    <string name="web_log_code">Kod</string>
+    <string name="web_log_no_network">Önce telefonu Wi-Fi ağına bağlayın</string>
+    <string name="web_log_failed">Başlatılamadı. Başka bir uygulama aynı portu kullanıyor olabilir.</string>
+    <string name="web_log_enter_code">FT8AF günlük ayarlarında görünen kodu girin.</string>
+    <string name="web_log_wrong_code">Kod doğru değil. FT8AF günlük ayarlarından kontrol edin.</string>
+    <string name="web_log_locked">Çok fazla yanlış kod girildi. Yeni kod için FT8AF günlük ayarlarındaki anahtarı kapatıp açın.</string>
+    <string name="web_log_open">Günlüğü aç</string>
+</resources>

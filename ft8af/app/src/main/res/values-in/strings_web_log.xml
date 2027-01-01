@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="web_log_title">Log di komputer Anda</string>
+    <string name="web_log_switch">Buka log di browser</string>
+    <string name="web_log_switch_desc">Lihat, impor, dan unduh kontak Anda dari komputer di jaringan yang sama. Kode yang tampil di sini harus dimasukkan.</string>
+    <string name="web_log_address">Alamat</string>
+    <string name="web_log_code">Kode</string>
+    <string name="web_log_no_network">Hubungkan ponsel ke Wi-Fi dulu</string>
+    <string name="web_log_failed">Tidak dapat dimulai. Mungkin aplikasi lain memakai port yang sama.</string>
+    <string name="web_log_enter_code">Masukkan kode yang tampil di FT8AF, di setelan logging.</string>
+    <string name="web_log_wrong_code">Kode salah. Periksa di setelan logging FT8AF.</string>
+    <string name="web_log_locked">Terlalu banyak kode salah. Matikan lalu nyalakan sakelar di setelan logging FT8AF untuk mendapat kode baru.</string>
+    <string name="web_log_open">Buka log</string>
+</resources>

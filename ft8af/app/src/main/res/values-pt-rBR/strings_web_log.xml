@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="web_log_title">O registro no computador</string>
+    <string name="web_log_switch">Abrir o registro no navegador</string>
+    <string name="web_log_switch_desc">Veja, importe e baixe seus contatos de um computador na mesma rede. É preciso digitar o código mostrado aqui.</string>
+    <string name="web_log_address">Endereço</string>
+    <string name="web_log_code">Código</string>
+    <string name="web_log_no_network">Primeiro conecte o telefone ao Wi-Fi</string>
+    <string name="web_log_failed">Não foi possível iniciar. Outro aplicativo pode estar usando a mesma porta.</string>
+    <string name="web_log_enter_code">Digite o código mostrado no FT8AF, nas configurações de registro.</string>
+    <string name="web_log_wrong_code">O código não está certo. Confira nas configurações de registro do FT8AF.</string>
+    <string name="web_log_locked">Muitos códigos errados. Desligue e ligue a chave nas configurações de registro do FT8AF para receber um novo código.</string>
+    <string name="web_log_open">Abrir o registro</string>
+</resources>
