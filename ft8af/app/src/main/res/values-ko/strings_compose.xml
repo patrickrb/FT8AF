@@ -509,6 +509,7 @@
 
     <!-- ===== Settings: about ===== -->
     <string name="settings_faq_support">FAQ &amp; 지원</string>
+    <string name="settings_privacy_policy">개인정보처리방침</string>
     <string name="settings_report_bug">버그 신고</string>
     <string name="bug_report_description_hint">무엇이 잘못되었는지 설명하세요…</string>
     <string name="bug_report_send_email">이메일 보내기</string>

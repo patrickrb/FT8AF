@@ -32,6 +32,9 @@ import radio.ks3ckc.ft8af.theme.*
 import radio.ks3ckc.ft8af.ui.components.GlassCard
 import radio.ks3ckc.ft8af.ui.components.SettingsRow
 
+/** Google Play requires this link inside the app as well as on the store page. */
+internal const val PRIVACY_POLICY_URL = "https://k1afsoftware.com/ft8af/privacy.html"
+
 /**
  * About / support settings: version info, FAQ/support link, bug reporting, and
  * the local debug.log — shared in one tap or viewed in [DebugLogScreen].
@@ -87,6 +90,8 @@ fun AboutSettings(
                         onClick = { showAbout = true },
                     )
                     SectionDivider()
+                    PrivacyPolicyRow()
+                    SectionDivider()
                     SettingsRow(
                         label = stringResource(R.string.settings_report_bug),
                         showChevron = true,
@@ -118,6 +123,18 @@ fun AboutSettings(
             }
         }
     }
+}
+
+/** Opens the app's privacy policy in the browser. */
+@Composable
+internal fun PrivacyPolicyRow() {
+    val uriHandler = LocalUriHandler.current
+    SettingsRow(
+        label = stringResource(R.string.settings_privacy_policy),
+        showChevron = true,
+        // A device with no browser must not crash here.
+        onClick = { runCatching { uriHandler.openUri(PRIVACY_POLICY_URL) } },
+    )
 }
 
 /**

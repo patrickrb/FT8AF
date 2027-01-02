@@ -510,6 +510,7 @@
 
     <!-- ===== Settings: about ===== -->
     <string name="settings_faq_support">Поширені питання &amp; Підтримка</string>
+    <string name="settings_privacy_policy">Політика конфіденційності</string>
     <string name="settings_report_bug">Повідомити про помилку</string>
     <string name="bug_report_description_hint">Опишіть, що пішло не так…</string>
     <string name="bug_report_send_email">Надіслати email</string>

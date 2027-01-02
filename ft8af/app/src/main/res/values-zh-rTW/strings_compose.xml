@@ -432,6 +432,7 @@
 
     <!-- ===== Settings: about ===== -->
     <string name="settings_faq_support">常見問題與支援</string>
+    <string name="settings_privacy_policy">隱私權政策</string>
     <string name="settings_report_bug">回報問題</string>
     <string name="bug_report_description_hint">描述發生的問題…</string>
     <string name="bug_report_send_email">傳送郵件</string>

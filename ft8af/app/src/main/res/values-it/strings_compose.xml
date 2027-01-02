@@ -506,6 +506,7 @@
 
     <!-- ===== Settings: about ===== -->
     <string name="settings_faq_support">FAQ &amp; Supporto</string>
+    <string name="settings_privacy_policy">Informativa sulla privacy</string>
     <string name="settings_report_bug">Segnala un bug</string>
     <string name="bug_report_description_hint">Descrivi cosa è andato storto…</string>
     <string name="bug_report_send_email">Invia email</string>

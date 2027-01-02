@@ -933,6 +933,7 @@
 
     <!-- ===== Settings: about ===== -->
     <string name="settings_faq_support">FAQ &amp; Support</string>
+    <string name="settings_privacy_policy">Privacy policy</string>
     <string name="settings_report_bug">Report a Bug</string>
     <string name="bug_report_description_hint">Describe what went wrong…</string>
     <string name="bug_report_send_email">Send email</string>
