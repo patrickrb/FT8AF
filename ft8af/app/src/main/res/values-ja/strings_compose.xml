@@ -432,6 +432,7 @@
 
     <!-- ===== Settings: about ===== -->
     <string name="settings_faq_support">FAQ &amp; サポート</string>
+    <string name="settings_privacy_policy">プライバシーポリシー</string>
     <string name="settings_report_bug">バグを報告</string>
     <string name="bug_report_description_hint">問題の内容を説明してください…</string>
     <string name="bug_report_send_email">メールを送信</string>

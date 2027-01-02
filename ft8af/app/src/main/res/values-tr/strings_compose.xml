@@ -502,6 +502,7 @@
 
     <!-- ===== Settings: about ===== -->
     <string name="settings_faq_support">SSS &amp; Destek</string>
+    <string name="settings_privacy_policy">Gizlilik politikası</string>
     <string name="settings_report_bug">Hata Bildir</string>
     <string name="bug_report_description_hint">Neyin yanlış gittiğini açıklayın…</string>
     <string name="bug_report_send_email">E-posta gönder</string>

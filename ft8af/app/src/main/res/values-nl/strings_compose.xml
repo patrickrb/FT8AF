@@ -513,6 +513,7 @@
 
     <!-- ===== Settings: about ===== -->
     <string name="settings_faq_support">FAQ &amp; Ondersteuning</string>
+    <string name="settings_privacy_policy">Privacybeleid</string>
     <string name="settings_report_bug">Een bug melden</string>
     <string name="bug_report_description_hint">Beschrijf wat er misging…</string>
     <string name="bug_report_send_email">E-mail verzenden</string>

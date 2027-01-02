@@ -529,6 +529,7 @@
 
     <!-- ===== Settings: about ===== -->
     <string name="settings_faq_support">الأسئلة الشائعة &amp; الدعم</string>
+    <string name="settings_privacy_policy">سياسة الخصوصية</string>
     <string name="settings_report_bug">الإبلاغ عن خطأ</string>
     <string name="bug_report_description_hint">صف ما حدث من خطأ…</string>
     <string name="bug_report_send_email">إرسال بريد إلكتروني</string>

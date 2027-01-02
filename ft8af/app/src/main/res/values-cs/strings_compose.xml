@@ -521,6 +521,7 @@
 
     <!-- ===== Settings: about ===== -->
     <string name="settings_faq_support">FAQ &amp; Podpora</string>
+    <string name="settings_privacy_policy">Zásady ochrany osobních údajů</string>
     <string name="settings_report_bug">Nahlásit chybu</string>
     <string name="bug_report_description_hint">Popište, co se pokazilo…</string>
     <string name="bug_report_send_email">Odeslat e-mail</string>
