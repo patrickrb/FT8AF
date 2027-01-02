@@ -587,6 +587,10 @@ t71     Telemetry data, up to 18 hex digits
         if (freeText || telemetry) {
             return false;
         }
+        // A CQ with a non-standard call always carries that call in full, never as a hash.
+        if (i3 == 4 && checkIsCQ() && callsignFrom != null && callsignFrom.startsWith("<")) {
+            return true;
+        }
         return !isPlausibleCallsign(callsignFrom);
     }
 

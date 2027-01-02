@@ -17,8 +17,11 @@ import com.k1af.ft8af.R
  * providing it on the ambient [androidx.compose.material3.LocalTextStyle] at the
  * theme root makes every inline data `Text(...)` site inherit it without editing
  * the many call sites individually.
+ *
+ * Ligatures are off because Geist Mono's "..." ligature is drawn in the wrong place:
+ * the unknown-callsign placeholder `<...>` came out as `.<. >`.
  */
-internal const val SLASHED_ZERO_FEATURE = "zero"
+internal const val SLASHED_ZERO_FEATURE = "zero, -liga"
 
 /**
  * Returns [style] with the slashed-zero OpenType feature enabled, preserving all
